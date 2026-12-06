@@ -1,0 +1,4358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bloodhound // KR Inc. — Windows Terminal OS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & DYNAMIC 8-THEME ENGINE (BLACK + ACCENT)
+       ========================================================================== */
+    :root {
+      --bg-void: #030303;
+      --bg-desktop: #060606;
+      --win-bg: #0c0c0e;
+      --win-surface: #131317;
+      --win-inset: #070709;
+      --bg-center: #0c0202;
+      --bg-edge: #010000;
+
+      /* Active Theme Accent (Default: Red) */
+      --accent: #ff1a1a;
+      --accent-bright: #ff5c5c;
+      --accent-dim: rgba(255, 26, 26, 0.14);
+      --accent-border: rgba(255, 26, 26, 0.55);
+      --accent-glow-core: rgba(255, 26, 26, 0.85);
+      --accent-glow-wide: rgba(255, 16, 16, 0.35);
+      --accent-rgb: 255, 26, 26;
+
+      --text-main: #ededf0;
+      --text-muted: #9898a3;
+      --win-border-light: rgba(255, 255, 255, 0.18);
+      --win-border-dark: #000000;
+      --scanline-opacity: 1;
+
+      --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --font-pixel: 'Silkscreen', 'Press Start 2P', monospace;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--bg-void);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ==========================================================================
+       2. CRT MONITOR VIEWPORT, SCANLINES & VIGNETTE OVERLAYS
+       ========================================================================== */
+    .monitor-viewport {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: #000000;
+      perspective: 1100px;
+    }
+
+    .monitor-viewport.is-shaking {
+      animation: hud-shake 0.32s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    .crt-scanlines {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9500;
+      opacity: var(--scanline-opacity);
+      transition: opacity 0.2s ease;
+      background:
+        repeating-linear-gradient(
+          to bottom,
+          rgba(0, 0, 0, 0) 0px,
+          rgba(0, 0, 0, 0) 2px,
+          rgba(0, 0, 0, 0.36) 3px,
+          rgba(0, 0, 0, 0.36) 4px
+        );
+    }
+
+    .crt-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9501;
+      background: radial-gradient(
+        circle at center,
+        transparent 64%,
+        rgba(0, 0, 0, 0.42) 89%,
+        rgba(0, 0, 0, 0.85) 100%
+      );
+      box-shadow: inset 0 0 65px rgba(0, 0, 0, 0.88);
+    }
+
+    /* ==========================================================================
+       3. BOOT LOADING SCREEN STAGE (BLOODHOUND // KR INC. CRT LOADER)
+       ========================================================================== */
+    .crt-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 8000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background-color: #000000;
+      color: var(--accent);
+      font-family: var(--font-pixel);
+      transform-origin: 50% 100%;
+      transform: translateY(100%) rotateX(76deg) scale(0.94);
+      opacity: 0;
+      visibility: hidden;
+      will-change: transform, opacity, filter;
+    }
+
+    .crt-stage.is-opening {
+      visibility: visible;
+      opacity: 1;
+      background: radial-gradient(
+        ellipse at center,
+        var(--bg-center) 0%,
+        rgba(var(--accent-rgb), 0.14) 35%,
+        #050000 68%,
+        var(--bg-edge) 100%
+      );
+      animation: fnaf-monitor-up 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .crt-stage.is-active {
+      visibility: visible;
+      opacity: 1;
+      transform: translateY(0%) rotateX(0deg) scale(1);
+      background: radial-gradient(
+        ellipse at center,
+        var(--bg-center) 0%,
+        rgba(var(--accent-rgb), 0.14) 35%,
+        #050000 68%,
+        var(--bg-edge) 100%
+      );
+      animation: crt-flicker 0.14s infinite alternate;
+    }
+
+    .crt-stage.is-closing {
+      visibility: visible;
+      background: radial-gradient(
+        ellipse at center,
+        var(--bg-center) 0%,
+        rgba(var(--accent-rgb), 0.14) 35%,
+        #050000 68%,
+        var(--bg-edge) 100%
+      );
+      animation: fnaf-monitor-down 0.22s cubic-bezier(0.55, 0.055, 0.675, 0.19) forwards;
+    }
+
+    .cam-static-burst {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 25;
+      opacity: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(var(--accent-rgb), 0.24) 0px,
+        rgba(var(--accent-rgb), 0.24) 2px,
+        rgba(0, 0, 0, 0.65) 2px,
+        rgba(0, 0, 0, 0.65) 5px
+      );
+    }
+
+    .crt-stage.is-opening .cam-static-burst,
+    .crt-stage.is-closing .cam-static-burst {
+      animation: static-flash 0.22s steps(4, end) forwards;
+    }
+
+    .terminal-content {
+      position: relative;
+      z-index: 5;
+      width: min(86vw, 760px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+
+    .brand-lockup {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-end;
+      margin-bottom: clamp(2.2rem, 5.5vh, 3.8rem);
+    }
+
+    .brand-title {
+      font-family: var(--font-pixel);
+      font-weight: 700;
+      font-style: italic;
+      font-size: clamp(2.1rem, 6.6vw, 4.6rem);
+      letter-spacing: 0.08em;
+      line-height: 1;
+      color: var(--accent);
+      text-shadow:
+        0 0 4px var(--accent-bright),
+        0 0 12px var(--accent-glow-core),
+        0 0 28px var(--accent-glow-wide);
+      transform: skewX(-6deg);
+    }
+
+    .brand-subtext {
+      margin-top: 0.45rem;
+      padding-right: 0.15em;
+      font-family: var(--font-pixel);
+      font-weight: 700;
+      font-style: italic;
+      font-size: clamp(0.85rem, 2vw, 1.3rem);
+      letter-spacing: 0.14em;
+      color: var(--accent);
+      text-shadow: 0 0 10px var(--accent-glow-core);
+      transform: skewX(-6deg);
+    }
+
+    .progress-wrapper {
+      width: min(74vw, 580px);
+    }
+
+    .progress-frame {
+      width: 100%;
+      height: clamp(18px, 2.5vh, 22px);
+      border: 2px solid var(--accent);
+      background-color: rgba(var(--accent-rgb), 0.04);
+      padding: 2px;
+      box-shadow: 0 0 12px var(--accent-glow-core);
+    }
+
+    .progress-fill {
+      width: 0%;
+      height: 100%;
+      background-color: var(--accent);
+      box-shadow: 0 0 12px var(--accent-bright);
+    }
+
+    .boot-status-line {
+      margin-top: 14px;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      letter-spacing: 0.12em;
+      color: var(--accent);
+      opacity: 0.9;
+    }
+
+    .skip-boot-btn {
+      position: fixed;
+      right: 20px;
+      bottom: 18px;
+      z-index: 8100;
+      background: #000000;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+
+    .skip-boot-btn:hover {
+      background: var(--accent);
+      color: #000000;
+    }
+
+    /* ==========================================================================
+       4. WINDOWS OS DESKTOP & PIXELIZED COLOR-SHIFTING SHRINE CANVAS
+       ========================================================================== */
+    .os-desktop {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--bg-desktop);
+      background-image:
+        linear-gradient(to right, rgba(var(--accent-rgb), 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(var(--accent-rgb), 0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      opacity: 0;
+      visibility: hidden;
+      transform-origin: 50% 100%;
+      transform: translateY(100%) rotateX(70deg) scale(0.95);
+    }
+
+    .os-desktop.is-online {
+      visibility: visible;
+      opacity: 1;
+      animation: fnaf-monitor-up 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .desktop-camera-layer {
+      position: relative;
+      width: 100%;
+      height: calc(100vh - 40px);
+      height: calc(100dvh - 40px);
+      transition: transform 0.12s ease-out;
+      will-change: transform;
+    }
+
+    /* Pixel-Art Shrine Canvas Wallpaper Centerpiece */
+    .shrine-canvas-wrap {
+      position: absolute;
+      right: 3vw;
+      bottom: 6px;
+      width: min(56vw, 560px);
+      aspect-ratio: 1 / 1;
+      pointer-events: none;
+      z-index: 1;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      opacity: 0.92;
+      filter: drop-shadow(0 0 28px rgba(var(--accent-rgb), 0.25));
+    }
+
+    #shrinePixelCanvas {
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      display: block;
+    }
+
+    /* Persona 5 Tactical Corner HUD */
+    .p5-tactical-hud {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      z-index: 12;
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hud-lang-strip {
+      display: flex;
+      gap: 3px;
+      margin-top: 2px;
+    }
+
+    .hud-lang-pill {
+      background: rgba(10, 10, 12, 0.92);
+      border: 1px solid var(--accent-border);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 700;
+      padding: 3px 7px;
+      cursor: pointer;
+    }
+
+    .hud-lang-pill.is-active,
+    .hud-lang-pill:hover {
+      background: var(--accent);
+      color: #000000;
+      border-color: var(--accent);
+    }
+
+    .p5-tactical-hud.is-pulsing {
+      transform: scale(1.06) skewX(-6deg);
+    }
+
+    .hud-slash-bar {
+      background: var(--accent);
+      color: #000000;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      padding: 4px 14px 4px 18px;
+      clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%);
+      box-shadow: 3px 3px 0px #000000;
+    }
+
+    .hud-sub-bar {
+      background: rgba(10, 10, 12, 0.9);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      padding: 2px 10px;
+      clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+    }
+
+    /* Draggable Desktop Sticky Note */
+    .desktop-sticky-note {
+      position: absolute;
+      right: 22px;
+      top: 76px;
+      width: 230px;
+      z-index: 15;
+      background: rgba(13, 13, 16, 0.94);
+      border: 1px solid var(--accent);
+      border-top: 18px solid var(--accent);
+      box-shadow: 5px 5px 0px rgba(0, 0, 0, 0.85);
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      line-height: 1.45;
+      color: var(--text-main);
+      cursor: grab;
+    }
+
+    .desktop-sticky-note:active {
+      cursor: grabbing;
+    }
+
+    .sticky-header-label {
+      position: absolute;
+      top: -16px;
+      left: 8px;
+      font-size: 0.64rem;
+      font-weight: 700;
+      color: #000000;
+      letter-spacing: 0.05em;
+    }
+
+    /* Marquee Selection Rectangle */
+    .desktop-marquee {
+      position: fixed;
+      border: 1px dotted var(--accent);
+      background: rgba(var(--accent-rgb), 0.14);
+      pointer-events: none;
+      z-index: 50;
+      display: none;
+    }
+
+    /* ==========================================================================
+       5. CLASSIC WINDOWS VERTICAL DESKTOP SHORTCUT ICONS
+       ========================================================================== */
+    .desktop-icons-grid {
+      position: relative;
+      z-index: 10;
+      padding: 16px 0 0 16px;
+      display: grid;
+      grid-auto-flow: column;
+      grid-template-rows: repeat(auto-fill, 92px);
+      gap: 8px 12px;
+      height: calc(100vh - 56px);
+      width: fit-content;
+    }
+
+    .win-desktop-shortcut {
+      position: relative;
+      width: 90px;
+      height: 88px;
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 5px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-main);
+      cursor: pointer;
+      text-align: center;
+      transition: background 0.1s ease;
+    }
+
+    .win-desktop-shortcut::before {
+      content: '';
+      position: absolute;
+      inset: 3px;
+      background: rgba(var(--accent-rgb), 0.12);
+      border: 1px solid rgba(var(--accent-rgb), 0.42);
+      clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+      opacity: 0;
+      transform: scale(0.9);
+      transition: opacity 0.14s ease, transform 0.14s ease;
+      z-index: -1;
+    }
+
+    .win-desktop-shortcut:hover::before,
+    .win-desktop-shortcut.is-selected::before {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .win-desktop-shortcut.is-selected {
+      background: rgba(var(--accent-rgb), 0.2);
+      border: 1px dotted var(--accent);
+    }
+
+    .shortcut-icon-wrap {
+      position: relative;
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.9));
+      transition: transform 0.14s ease;
+    }
+
+    .shortcut-arrow-badge {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 12px;
+      height: 12px;
+      background: #060608;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-size: 9px;
+      line-height: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+    }
+
+    .win-desktop-shortcut:hover .shortcut-icon-wrap {
+      transform: translateY(-2px) scale(1.06);
+    }
+
+    .shortcut-label {
+      font-family: var(--font-ui);
+      font-size: 0.74rem;
+      font-weight: 500;
+      line-height: 1.2;
+      color: #f3f3f6;
+      text-shadow: 0 1px 3px #000000, 0 0 6px #000000;
+      word-break: break-word;
+      padding: 1px 5px;
+      border-radius: 2px;
+    }
+
+    .win-desktop-shortcut.is-selected .shortcut-label {
+      background: var(--accent);
+      color: #000000;
+      text-shadow: none;
+      font-weight: 700;
+    }
+
+    /* Persona 5 Kinetic Slash Burst Before Window Opens */
+    .win-desktop-shortcut.is-launching .shortcut-icon-wrap {
+      animation: p5-shortcut-burst 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes p5-shortcut-burst {
+      0% { transform: scale(1) rotate(0deg); }
+      45% { transform: scale(1.32) rotate(-12deg) skewX(-10deg); filter: brightness(2); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+
+    /* ==========================================================================
+       6. WINDOWS APPLICATION WINDOWS (CLEAN READABLE TYPOGRAPHY)
+       ========================================================================== */
+    .windows-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    .os-window {
+      position: absolute;
+      pointer-events: auto;
+      width: min(94vw, 780px);
+      height: 510px;
+      min-width: 320px;
+      min-height: 260px;
+      max-height: calc(100vh - 54px);
+      display: flex;
+      flex-direction: column;
+      background: var(--win-bg);
+      border: 1.5px solid var(--accent);
+      box-shadow:
+        inset 1px 1px 0px var(--win-border-light),
+        inset -1px -1px 0px var(--win-border-dark),
+        8px 8px 0px rgba(0, 0, 0, 0.85),
+        0 0 24px rgba(var(--accent-rgb), 0.2);
+      resize: both;
+      overflow: hidden;
+      animation: win-open-pop 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .os-window.is-inactive {
+      border-color: rgba(var(--accent-rgb), 0.38);
+      box-shadow: 5px 5px 0px rgba(0, 0, 0, 0.72);
+    }
+
+    .os-window.is-minimized {
+      display: none !important;
+    }
+
+    .os-window.is-maximized {
+      top: 0 !important;
+      left: 0 !important;
+      width: 100vw !important;
+      height: calc(100vh - 40px) !important;
+      max-height: none !important;
+      resize: none;
+    }
+
+    @keyframes win-open-pop {
+      0% { opacity: 0; transform: scale(0.94) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .window-titlebar {
+      height: 30px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px 0 10px;
+      background: linear-gradient(90deg, var(--accent) 0%, rgba(var(--accent-rgb), 0.75) 65%, #16161a 100%);
+      color: #000000;
+      cursor: grab;
+      border-bottom: 1px solid #000000;
+    }
+
+    .os-window.is-inactive .window-titlebar {
+      background: linear-gradient(90deg, #222228 0%, #141418 100%);
+      color: var(--text-muted);
+    }
+
+    .window-titlebar:active {
+      cursor: grabbing;
+    }
+
+    .window-title-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .window-title-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      color: #000000;
+      flex-shrink: 0;
+    }
+
+    .os-window.is-inactive .window-title-icon {
+      color: var(--accent);
+    }
+
+    .window-title-text {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.78rem;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Windows Caption Buttons: Shrink (_), Expand (□), Close (×) */
+    .window-controls {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .win-caption-btn {
+      width: 22px;
+      height: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #141418;
+      border-top: 1px solid rgba(255, 255, 255, 0.35);
+      border-left: 1px solid rgba(255, 255, 255, 0.35);
+      border-right: 1px solid #000000;
+      border-bottom: 1px solid #000000;
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .win-caption-btn:hover {
+      background: var(--accent);
+      color: #000000;
+    }
+
+    .win-caption-btn.close-btn:hover {
+      background: #ff2424;
+      color: #ffffff;
+    }
+
+    .window-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: var(--win-bg);
+      scrollbar-width: thin;
+      scrollbar-color: var(--accent) #08080a;
+    }
+
+    .window-body::-webkit-scrollbar {
+      width: 7px;
+    }
+    .window-body::-webkit-scrollbar-track {
+      background: #08080a;
+    }
+    .window-body::-webkit-scrollbar-thumb {
+      background: var(--accent);
+    }
+
+    .window-statusbar {
+      height: 24px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      background: var(--win-surface);
+      border-top: 1px solid rgba(var(--accent-rgb), 0.32);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--accent);
+    }
+
+    /* ==========================================================================
+       7. WINDOWS CONTROLS: EXPLORER, TEXTBOXES, TERMINAL & BUTTONS
+       ========================================================================== */
+    .explorer-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      background: var(--win-surface);
+      border: 1px solid rgba(var(--accent-rgb), 0.35);
+    }
+
+    .explorer-nav-btn {
+      padding: 4px 9px;
+      background: #16161c;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .explorer-nav-btn:hover {
+      background: var(--accent);
+      color: #000000;
+    }
+
+    .explorer-address-input {
+      flex: 1;
+      background: var(--win-inset);
+      border: 1px solid rgba(var(--accent-rgb), 0.48);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      padding: 5px 9px;
+    }
+
+    .explorer-split {
+      display: grid;
+      grid-template-columns: 195px 1fr;
+      gap: 10px;
+      flex: 1;
+      min-height: 250px;
+    }
+
+    .explorer-tree {
+      background: var(--win-inset);
+      border: 1px solid rgba(var(--accent-rgb), 0.35);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      overflow-y: auto;
+    }
+
+    .tree-item {
+      padding: 5px 7px;
+      cursor: pointer;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tree-item:hover,
+    .tree-item.is-active {
+      background: rgba(var(--accent-rgb), 0.18);
+      border-color: var(--accent);
+      color: var(--text-main);
+    }
+
+    .explorer-pane {
+      background: var(--win-inset);
+      border: 1px solid rgba(var(--accent-rgb), 0.35);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+    }
+
+    .explorer-files-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(115px, 1fr));
+      gap: 8px;
+    }
+
+    .explorer-file-item {
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid transparent;
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      word-break: break-word;
+    }
+
+    .explorer-file-item:hover,
+    .explorer-file-item.is-selected {
+      background: rgba(var(--accent-rgb), 0.18);
+      border-color: var(--accent);
+    }
+
+    /* Clean Readable Windows Inset Textbox */
+    .win-inset-textbox {
+      background: var(--win-inset);
+      border-top: 1px solid #000000;
+      border-left: 1px solid #000000;
+      border-right: 1px solid rgba(255, 255, 255, 0.16);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 12px 14px;
+      font-family: var(--font-ui);
+      font-size: 0.85rem;
+      line-height: 1.56;
+      color: #e6e6eb;
+      user-select: text;
+    }
+
+    .win-list {
+      margin: 6px 0 6px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .win-list li {
+      line-height: 1.5;
+    }
+
+    .win-section-title {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+
+    .win-media-box {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px;
+      background: var(--win-surface);
+      border: 1px solid rgba(var(--accent-rgb), 0.4);
+    }
+
+    .win-avatar-frame {
+      width: 68px;
+      height: 68px;
+      flex-shrink: 0;
+      background: #050507;
+      border: 1.5px solid var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .win-prop-tabs {
+      display: flex;
+      gap: 4px;
+      border-bottom: 1.5px solid var(--accent);
+      flex-wrap: wrap;
+    }
+
+    .win-prop-tab {
+      padding: 6px 14px;
+      background: #15151a;
+      border: 1px solid rgba(var(--accent-rgb), 0.4);
+      border-bottom: none;
+      color: var(--text-muted);
+      font-family: var(--font-ui);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .win-prop-tab.is-active {
+      background: var(--accent);
+      color: #000000;
+      font-weight: 700;
+    }
+
+    .win-push-btn {
+      padding: 6px 14px;
+      background: #16161c;
+      border-top: 1px solid rgba(255, 255, 255, 0.28);
+      border-left: 1px solid rgba(255, 255, 255, 0.28);
+      border-right: 1px solid #000000;
+      border-bottom: 1px solid #000000;
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+
+    .win-push-btn:hover,
+    .win-push-btn.is-primary {
+      background: var(--accent);
+      color: #000000;
+      font-weight: 700;
+    }
+
+    .win-push-btn.is-primary:hover {
+      background: #ffffff;
+      color: #000000;
+    }
+
+    .tag-chip {
+      display: inline-block;
+      padding: 2px 8px;
+      margin: 4px 5px 0 0;
+      background: rgba(var(--accent-rgb), 0.14);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      font-weight: 500;
+    }
+
+    /* 8 Color Theme Swatches */
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+    }
+
+    .theme-option-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 9px;
+      background: #0b0b0e;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .theme-option-btn:hover,
+    .theme-option-btn.is-active {
+      border-color: var(--accent);
+      background: rgba(var(--accent-rgb), 0.2);
+    }
+
+    .swatch-square {
+      width: 13px;
+      height: 13px;
+      border: 1px solid #ffffff;
+      flex-shrink: 0;
+    }
+
+    /* Interactive Command Prompt (cmd.exe) */
+    .cmd-terminal-box {
+      flex: 1;
+      background: #040406;
+      border: 1px solid rgba(var(--accent-rgb), 0.45);
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      line-height: 1.5;
+      color: #e6e6eb;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      user-select: text;
+    }
+
+    .cmd-input-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .cmd-prompt-prefix {
+      color: var(--accent);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .cmd-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      caret-color: var(--accent);
+    }
+
+    /* ==========================================================================
+       8. WINDOWS BOTTOM TASKBAR, SYSTEM TRAY, CONTEXT MENU & MODAL
+       ========================================================================== */
+    .os-taskbar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      min-height: 42px;
+      height: calc(42px + env(safe-area-inset-bottom, 0px));
+      padding: 3px 6px calc(3px + env(safe-area-inset-bottom, 0px)) 4px;
+      z-index: 6000;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #0c0c0f;
+      border-top: 1.5px solid var(--accent);
+      box-shadow: 0 -2px 14px rgba(0, 0, 0, 0.92);
+    }
+
+    .taskbar-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 100%;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .win-start-btn {
+      height: 30px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: #15151a;
+      border-top: 1.5px solid rgba(255, 255, 255, 0.34);
+      border-left: 1.5px solid rgba(255, 255, 255, 0.34);
+      border-right: 1.5px solid #000000;
+      border-bottom: 1.5px solid #000000;
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.78rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .win-start-btn:hover,
+    .win-start-btn.is-open {
+      background: var(--accent);
+      color: #000000;
+    }
+
+    .taskbar-divider {
+      width: 1px;
+      height: 22px;
+      background: rgba(var(--accent-rgb), 0.35);
+      flex-shrink: 0;
+    }
+
+    .taskbar-windows-strip {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      height: 100%;
+    }
+
+    .taskbar-win-btn {
+      height: 28px;
+      min-width: 118px;
+      max-width: 175px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #15151a;
+      border-top: 1px solid rgba(255, 255, 255, 0.28);
+      border-left: 1px solid rgba(255, 255, 255, 0.28);
+      border-right: 1px solid #000000;
+      border-bottom: 1px solid #000000;
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-size: 0.76rem;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .taskbar-win-btn.is-active {
+      background: rgba(var(--accent-rgb), 0.22);
+      border-top: 1px solid #000000;
+      border-left: 1px solid #000000;
+      border-right: 1px solid rgba(255, 255, 255, 0.28);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.28);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .win-system-tray {
+      height: 30px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 8px;
+      background: #070709;
+      border-top: 1px solid #000000;
+      border-left: 1px solid #000000;
+      border-right: 1px solid rgba(255, 255, 255, 0.2);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+      flex-shrink: 0;
+    }
+
+    .tray-icon-btn {
+      width: 22px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--accent);
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+
+    .tray-icon-btn:hover {
+      background: var(--accent);
+      color: #000000;
+      transform: scale(1.08);
+    }
+
+    .tray-lang-btn {
+      height: 28px;
+      min-width: 58px;
+      padding: 0 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      background: rgba(var(--accent-rgb), 0.22);
+      border: 1.5px solid var(--accent);
+      box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.35);
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.12s ease, color 0.12s ease;
+    }
+
+    .tray-lang-btn:hover {
+      background: var(--accent);
+      color: #000000;
+      transform: translateY(-1px);
+    }
+
+    .tray-lang-btn:hover {
+      background: var(--accent);
+      color: #000000;
+    }
+
+    .tray-clock-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: center;
+      background: transparent;
+      border: none;
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      line-height: 1.08;
+      cursor: pointer;
+      padding: 0 3px;
+    }
+
+    .tray-clock-btn:hover .tray-time {
+      text-decoration: underline;
+    }
+
+    .tray-time {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .tray-date {
+      font-size: 0.66rem;
+      color: var(--text-muted);
+    }
+
+    /* Start Menu, Tray Flyouts & Desktop Right-Click Context Menu */
+    .win-start-menu {
+      position: fixed;
+      left: 4px;
+      bottom: 42px;
+      width: 270px;
+      z-index: 7000;
+      display: none;
+      background: #0d0d10;
+      border: 1.5px solid var(--accent);
+      box-shadow: 6px -6px 24px rgba(0, 0, 0, 0.92);
+    }
+
+    .win-start-menu.is-open {
+      display: flex;
+      animation: win-open-pop 0.14s ease-out forwards;
+    }
+
+    .start-menu-sidebar {
+      width: 32px;
+      background: var(--accent);
+      color: #000000;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 12px;
+    }
+
+    .start-menu-sidebar span {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      font-family: 'Anton', sans-serif;
+      font-size: 1.1rem;
+      letter-spacing: 0.12em;
+    }
+
+    .start-menu-items {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 6px;
+      gap: 2px;
+    }
+
+    .start-menu-item,
+    .ctx-menu-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 10px;
+      background: transparent;
+      border: none;
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-size: 0.78rem;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .start-menu-item:hover,
+    .ctx-menu-item:hover {
+      background: var(--accent);
+      color: #000000;
+      font-weight: 700;
+    }
+
+    .start-menu-sep {
+      height: 1px;
+      background: rgba(var(--accent-rgb), 0.3);
+      margin: 4px 0;
+    }
+
+    .tray-flyout,
+    .desktop-context-menu {
+      position: fixed;
+      z-index: 7200;
+      display: none;
+      flex-direction: column;
+      background: #0c0c0f;
+      border: 1.5px solid var(--accent);
+      padding: 6px;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.92);
+    }
+
+    .tray-flyout {
+      right: 12px;
+      bottom: 44px;
+    }
+
+    .tray-flyout.is-open,
+    .desktop-context-menu.is-open {
+      display: flex;
+    }
+
+    .lang-flyout-opt {
+      padding: 9px 16px;
+      background: transparent;
+      border: none;
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .lang-flyout-opt:hover,
+    .lang-flyout-opt.is-active {
+      background: var(--accent);
+      color: #000000;
+      font-weight: 700;
+    }
+
+    /* Classic Windows Warning / Restricted File Dialog */
+    .win-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 8500;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .win-modal-backdrop.is-open {
+      display: flex;
+    }
+
+    .win-dialog-box {
+      width: min(90vw, 380px);
+      background: var(--win-bg);
+      border: 1.5px solid var(--accent);
+      box-shadow: 8px 8px 0px #000000;
+    }
+
+    /* CRT Sleep / Screensaver Overlay */
+    .crt-screensaver {
+      position: fixed;
+      inset: 0;
+      z-index: 9000;
+      background: #000000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .crt-screensaver.is-active {
+      display: flex;
+      animation: crt-turn-off 0.28s ease-out;
+    }
+
+    .screensaver-bouncer {
+      position: absolute;
+      padding: 10px 18px;
+      border: 1.5px solid var(--accent);
+      background: rgba(var(--accent-rgb), 0.1);
+      color: var(--accent);
+      font-family: var(--font-pixel);
+      font-size: 0.9rem;
+      text-shadow: 0 0 10px var(--accent-glow-core);
+      pointer-events: none;
+    }
+
+    .os-toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-70px);
+      z-index: 8800;
+      background: #08080a;
+      border: 1.5px solid var(--accent);
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 7px 14px;
+      transition: transform 0.2s ease;
+      pointer-events: none;
+    }
+
+    .os-toast.is-visible {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ==========================================================================
+       9. KEYFRAMES & RESPONSIVE RULES
+       ========================================================================== */
+    @keyframes crt-flicker {
+      0% { opacity: 0.985; }
+      50% { opacity: 1; }
+      100% { opacity: 0.972; }
+    }
+
+    @keyframes fnaf-monitor-up {
+      0% {
+        opacity: 0.25;
+        transform: translateY(96%) rotateX(75deg) scale(0.92);
+        filter: brightness(2.1) contrast(1.4);
+      }
+      65% {
+        opacity: 1;
+        transform: translateY(-2%) rotateX(-2.5deg) scale(1.01);
+        filter: brightness(1.4) contrast(1.15);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0%) rotateX(0deg) scale(1);
+        filter: brightness(1) contrast(1);
+      }
+    }
+
+    @keyframes fnaf-monitor-down {
+      0% { opacity: 1; transform: translateY(0%) rotateX(0deg) scale(1); }
+      100% { opacity: 0; transform: translateY(100%) rotateX(76deg) scale(0.92); }
+    }
+
+    @keyframes static-flash {
+      0% { opacity: 0.9; }
+      50% { opacity: 0.5; }
+      100% { opacity: 0; }
+    }
+
+    @keyframes hud-shake {
+      0%, 100% { transform: translate3d(0, 0, 0); }
+      20% { transform: translate3d(-6px, 3px, 0); }
+      40% { transform: translate3d(6px, -3px, 0); }
+      60% { transform: translate3d(-4px, -2px, 0); }
+      80% { transform: translate3d(4px, 2px, 0); }
+    }
+
+    @keyframes crt-turn-off {
+      0% { transform: scaleY(0.01) scaleX(1.2); filter: brightness(4); }
+      60% { transform: scaleY(1) scaleX(1); filter: brightness(1.4); }
+      100% { transform: scaleY(1) scaleX(1); filter: brightness(1); }
+    }
+
+    @media (max-width: 768px) {
+      .explorer-split {
+        grid-template-columns: 1fr;
+      }
+      .explorer-tree,
+      .desktop-sticky-note {
+        display: none;
+      }
+      .os-window {
+        left: 3vw !important;
+        width: 94vw !important;
+        height: 68dvh;
+        max-height: calc(100dvh - 58px);
+      }
+      .theme-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .shrine-canvas-wrap {
+        width: 82vw;
+        right: 2vw;
+      }
+      .os-taskbar {
+        padding: 3px 4px calc(3px + env(safe-area-inset-bottom, 0px)) 4px;
+        gap: 4px;
+      }
+      .taskbar-left {
+        gap: 4px;
+        min-width: 0;
+      }
+      .win-start-btn {
+        padding: 0 8px;
+        font-size: 0.72rem;
+      }
+      .taskbar-win-btn {
+        min-width: 76px;
+        max-width: 110px;
+        padding: 0 6px;
+        font-size: 0.7rem;
+      }
+      .win-system-tray {
+        gap: 4px;
+        padding: 0 5px;
+      }
+      .tray-icon-btn {
+        width: 20px;
+        height: 20px;
+      }
+      .tray-lang-btn {
+        min-width: 48px;
+        padding: 0 7px;
+        font-size: 0.76rem;
+      }
+      .tray-date {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Embedded Sevastolink Audio Track -->
+  <audio
+    id="loadingAudio"
+    src="(1) Alien Isolation Sevastolink Loading Screen - YouTube _ _ 12 _ _ _ __ Microso.mp3"
+    preload="auto"
+  ></audio>
+
+  <!-- Global CRT Overlay Layers -->
+  <div class="crt-scanlines" aria-hidden="true"></div>
+  <div class="crt-vignette" aria-hidden="true"></div>
+  <div class="os-toast" id="osToast" role="status"></div>
+
+  <div class="monitor-viewport" id="monitorViewport">
+    <!-- ======================================================================
+         STAGE 1: BLOODHOUND // KR INC. CRT BOOT LOADING SCREEN
+         ====================================================================== -->
+    <main class="crt-stage" id="crtStage">
+      <div class="cam-static-burst" aria-hidden="true"></div>
+
+      <section class="terminal-content" aria-label="Bloodhound KR Inc. Loading">
+        <div class="brand-lockup">
+          <h1 class="brand-title">Bloodhound</h1>
+          <span class="brand-subtext">KR Inc.</span>
+        </div>
+
+        <div
+          class="progress-wrapper"
+          role="progressbar"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+          id="progressRole"
+        >
+          <div class="progress-frame">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+        </div>
+        <div class="boot-status-line" id="bootStatusText" data-i18n="bootInit">INITIALIZING SEVASTOLINK KERNEL...</div>
+      </section>
+
+      <button type="button" class="skip-boot-btn" id="skipBootBtn" data-i18n="skipBoot">SKIP BOOT &gt;&gt;</button>
+    </main>
+
+    <!-- ======================================================================
+         STAGE 2: AUTHENTIC WINDOWS OS DESKTOP
+         ====================================================================== -->
+    <div class="os-desktop" id="osDesktop">
+      <div class="desktop-camera-layer" id="cameraLayer">
+        <!-- Pixelized Color-Shifting Shrine Canvas -->
+        <div class="shrine-canvas-wrap" aria-hidden="true">
+          <canvas id="shrinePixelCanvas" width="128" height="128"></canvas>
+        </div>
+
+        <!-- Persona 5 Tactical Corner HUD -->
+        <div class="p5-tactical-hud" id="p5TacticalHud">
+          <div class="hud-slash-bar" data-i18n="hudOnline">SEVA-LINK // ONLINE</div>
+          <div class="hud-sub-bar" id="hudThemeBadge">THEME: RED // NODE-09</div>
+          <div class="hud-lang-strip" role="group" aria-label="Quick Language Switcher">
+            <button type="button" class="hud-lang-pill is-active" data-lang="en">EN</button>
+            <button type="button" class="hud-lang-pill" data-lang="ru">RU</button>
+            <button type="button" class="hud-lang-pill" data-lang="kz">KZ</button>
+          </div>
+        </div>
+
+        <!-- Draggable Desktop Sticky Note -->
+        <aside class="desktop-sticky-note" id="desktopStickyNote">
+          <span class="sticky-header-label" data-i18n="memoHeader">MEMO.TXT</span>
+          <div id="stickyNoteText">
+            • Rakhymzhan Kuanysh // KBTU IS<br />
+            • Megadom, Preparator v1, DocGen<br />
+            • Right-click desktop or open cmd.exe for terminal access.
+          </div>
+        </aside>
+
+        <!-- Marquee Drag Selection Box -->
+        <div class="desktop-marquee" id="desktopMarquee"></div>
+
+        <!-- Classic Windows Desktop Icons Grid -->
+        <nav class="desktop-icons-grid" id="desktopIconsGrid" aria-label="Desktop Shortcuts"></nav>
+
+        <!-- Open Application Windows Layer -->
+        <div class="windows-layer" id="windowsLayer"></div>
+      </div>
+
+      <!-- Classic Windows Desktop Right-Click Context Menu -->
+      <div class="desktop-context-menu" id="desktopContextMenu" role="menu">
+        <button type="button" class="ctx-menu-item" data-ctx="refresh" data-i18n="ctxRefresh">Refresh Desktop</button>
+        <button type="button" class="ctx-menu-item" data-ctx="cycleTheme" data-i18n="ctxCycleTheme">Cycle Theme Color</button>
+        <div class="start-menu-sep"></div>
+        <button type="button" class="ctx-menu-item" data-ctx="openCmd" data-i18n="ctxOpenCmd">Open Command Prompt (cmd.exe)</button>
+        <button type="button" class="ctx-menu-item" data-ctx="openPersonal" data-i18n="ctxOpenPersonal">System Properties</button>
+        <button type="button" class="ctx-menu-item" data-ctx="openSettings" data-i18n="ctxOpenSettings">Display Settings</button>
+      </div>
+
+      <!-- Windows Start Menu Popup -->
+      <aside class="win-start-menu" id="winStartMenu" aria-label="Start Menu">
+        <div class="start-menu-sidebar">
+          <span>BLOODHOUND OS</span>
+        </div>
+        <div class="start-menu-items" id="startMenuItems"></div>
+      </aside>
+
+      <!-- System Tray Language Flyout -->
+      <div class="tray-flyout" id="langFlyout" role="menu">
+        <button type="button" class="lang-flyout-opt is-active" data-lang="en">EN — English</button>
+        <button type="button" class="lang-flyout-opt" data-lang="ru">RU — Русский</button>
+        <button type="button" class="lang-flyout-opt" data-lang="kz">KZ — Қазақша</button>
+      </div>
+
+      <!-- System Tray Calendar Flyout -->
+      <div class="tray-flyout" id="calendarFlyout" style="width: 230px;">
+        <div
+          id="calHeaderTitle"
+          style="font-family:var(--font-mono);font-size:0.74rem;font-weight:700;color:var(--accent);margin-bottom:6px;border-bottom:1px solid var(--accent);padding-bottom:4px;"
+        >
+          DECEMBER 2026
+        </div>
+        <div
+          id="calGrid"
+          style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;font-family:var(--font-mono);font-size:0.74rem;"
+        ></div>
+      </div>
+
+      <!-- Windows Warning Dialog (for Restricted System File Easter Egg) -->
+      <div class="win-modal-backdrop" id="winModalBackdrop">
+        <div class="win-dialog-box" role="alertdialog" aria-labelledby="modalTitle">
+          <div class="window-titlebar" style="cursor:default;">
+            <span class="window-title-text" id="modalTitle" data-i18n="modalTitle">SEVASTOLINK // SECURITY WARNING</span>
+            <button type="button" class="win-caption-btn close-btn" id="modalCloseBtn">×</button>
+          </div>
+          <div style="padding:14px;display:flex;flex-direction:column;gap:12px;">
+            <div class="win-inset-textbox" id="modalBodyText" data-i18n="modalBody">
+              RESTRICTED SECTOR: Special Order 939 requires Level-5 clearance.
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+              <button type="button" class="win-push-btn is-primary" id="modalOkBtn" data-i18n="modalOk">OK</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CRT Sleep / Screensaver Mode -->
+      <div class="crt-screensaver" id="crtScreensaver" title="Click or press any key to wake">
+        <div class="screensaver-bouncer" id="screensaverBouncer">BLOODHOUND // KR INC.</div>
+      </div>
+
+      <!-- Authentic Windows Bottom Taskbar -->
+      <footer class="os-taskbar" id="osTaskbar">
+        <div class="taskbar-left">
+          <button type="button" class="win-start-btn" id="winStartBtn">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+              <rect x="1" y="1" width="6" height="6" />
+              <rect x="9" y="1" width="6" height="6" />
+              <rect x="1" y="9" width="6" height="6" />
+              <rect x="9" y="9" width="6" height="6" />
+            </svg>
+            <span data-i18n="startLabel">START</span>
+          </button>
+
+          <div class="taskbar-divider"></div>
+          <div class="taskbar-windows-strip" id="taskbarWindowsStrip"></div>
+        </div>
+
+        <!-- Windows System Tray -->
+        <div class="win-system-tray">
+          <a
+            id="trayTelegramLink"
+            href="https://t.me/Nervhell"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="tray-icon-btn"
+            title="Telegram (@Nervhell)"
+            aria-label="Telegram"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/>
+            </svg>
+          </a>
+
+          <a
+            id="trayWhatsappLink"
+            href="https://wa.me/77079273080"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="tray-icon-btn"
+            title="WhatsApp (+7 707 927 3080)"
+            aria-label="WhatsApp"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824zM12 0C5.373 0 0 5.373 0 12c0 2.625.846 5.059 2.284 7.034L.789 23.5l4.642-1.474A11.94 11.94 0 0 0 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0z"/>
+            </svg>
+          </a>
+
+          <a
+            id="trayGithubLink"
+            href="https://github.com/kyks77"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="tray-icon-btn"
+            title="GitHub (kyks77)"
+            aria-label="GitHub"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>
+            </svg>
+          </a>
+
+          <!-- Web Audio Sound Toggle -->
+          <button type="button" class="tray-icon-btn" id="traySoundBtn" title="Toggle System Audio" aria-label="Toggle Sound">
+            <svg id="soundOnIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+            </svg>
+            <svg id="soundOffIcon" style="display:none;" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <line x1="23" y1="9" x2="17" y2="15"/>
+              <line x1="17" y1="9" x2="23" y2="15"/>
+            </svg>
+          </button>
+
+          <!-- Language Switcher Button -->
+          <button type="button" class="tray-lang-btn" id="trayLangBtn" title="Switch Language / Язык / Тіл" aria-label="Switch Language">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="2" y1="12" x2="22" y2="12"/>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+            </svg>
+            <span id="trayLangCode">EN</span>
+          </button>
+
+          <!-- Clock & Date -->
+          <button type="button" class="tray-clock-btn" id="trayClockBtn" title="Date & Time">
+            <span class="tray-time" id="trayTime">15:14</span>
+            <span class="tray-date" id="trayDate">06.12.2026</span>
+          </button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ==========================================================================
+     * BLOODHOUND // KR INC. WINDOWS TERMINAL OS — SYSTEM ENGINE
+     * ==========================================================================
+     */
+    (function () {
+      /* ------------------------------------------------------------------------
+         1. 8 COLOR THEMES (STRICT BLACK + 1 ACCENT COLOR)
+         ------------------------------------------------------------------------ */
+      const THEMES = {
+        red: { label: { en: 'RED', ru: 'КРАСНЫЙ', kz: 'ҚЫЗЫЛ' }, accent: '#ff1a1a', bright: '#ff5c5c', rgb: '255, 26, 26' },
+        blue: { label: { en: 'BLUE', ru: 'СИНИЙ', kz: 'КӨК' }, accent: '#1e90ff', bright: '#6bb8ff', rgb: '30, 144, 255' },
+        green: { label: { en: 'GREEN', ru: 'ЗЕЛЁНЫЙ', kz: 'ЖАСЫЛ' }, accent: '#00e64d', bright: '#66ff99', rgb: '0, 230, 77' },
+        yellow: { label: { en: 'YELLOW', ru: 'ЖЁЛТЫЙ', kz: 'САРЫ' }, accent: '#ffd000', bright: '#ffe366', rgb: '255, 208, 0' },
+        pink: { label: { en: 'PINK', ru: 'РОЗОВЫЙ', kz: 'ҚЫЗҒЫЛТ' }, accent: '#ff2a85', bright: '#ff70ad', rgb: '255, 42, 133' },
+        violet: { label: { en: 'VIOLET', ru: 'ФИОЛЕТОВЫЙ', kz: 'КҮЛГІН' }, accent: '#a855f7', bright: '#c98aff', rgb: '168, 85, 247' },
+        grey: { label: { en: 'GREY', ru: 'СЕРЫЙ', kz: 'СҰР' }, accent: '#b0b8c4', bright: '#dce2eb', rgb: '176, 184, 196' },
+        brown: { label: { en: 'BROWN', ru: 'КОРИЧНЕВЫЙ', kz: 'ҚОҢЫР' }, accent: '#c87d4b', bright: '#e09e70', rgb: '200, 125, 75' }
+      };
+
+      /* ------------------------------------------------------------------------
+         2. MULTI-LANGUAGE DICTIONARY (FULL EN / RU / KZ)
+         ------------------------------------------------------------------------ */
+      const I18N = {
+        en: {
+          startLabel: 'START',
+          sleepLabel: 'Sleep / Screensaver',
+          rebootLabel: 'Reboot Terminal',
+          copiedToast: 'COPIED TO CLIPBOARD',
+          clipboardBlockedToast: 'CLIPBOARD BLOCKED',
+          themeToast: 'THEME APPLIED',
+          linksSavedToast: 'CONTACT LINKS UPDATED',
+          desktopRefreshedToast: 'DESKTOP REFRESHED',
+          audioOnToast: 'SYSTEM AUDIO: ON',
+          audioMutedToast: 'SYSTEM AUDIO: MUTED',
+          bootInit: 'INITIALIZING SEVASTOLINK KERNEL...',
+          bootSteps: [
+            'MOUNTING BLOODHOUND KERNEL...',
+            'LOADING WINDOWS SHELL DRIVERS...',
+            'RENDERING SHRINE PIXEL SHADER...',
+            'SYNCING ALMATY NODE TELEMETRY...',
+            'ACCESS GRANTED // STARTING WINDOWS'
+          ],
+          skipBoot: 'SKIP BOOT >>',
+          hudOnline: 'SEVA-LINK // ONLINE',
+          hudThemePrefix: 'THEME',
+          memoHeader: 'MEMO.TXT',
+          stickyNote: '• Rakhymzhan Kuanysh // KBTU IS (3rd Year)<br />• Projects: Megadom, Preparator v1, DocGen<br />• Right-click desktop or open cmd.exe for terminal.',
+          ctxRefresh: 'Refresh Desktop',
+          ctxCycleTheme: 'Cycle Theme Color',
+          ctxOpenCmd: 'Open Command Prompt (cmd.exe)',
+          ctxOpenPersonal: 'System Properties',
+          ctxOpenSettings: 'Display Settings',
+          modalTitle: 'SEVASTOLINK // SECURITY WARNING',
+          modalBody: 'RESTRICTED SECTOR: Special Order 939 requires Level-5 clearance.',
+          modalOk: 'OK',
+          screensaverTitle: 'Click or press any key to wake',
+          winShrinkTitle: 'Shrink',
+          winExpandTitle: 'Expand',
+          winCloseTitle: 'Close',
+          statusReady: 'READY // SEVASTOLINK',
+          statusEdu: 'VERIFIED ACADEMIC RECORD // KBTU',
+          statusResume: 'CURRICULUM VITAE // RAKHYMZHAN KUANYSH',
+          statusPersonal: 'SYSTEM PROPERTIES // NODE-09',
+          statusCmd: 'INTERACTIVE SHELL // TYPE HELP',
+          statusTrash: '{n} DELETED OBJECT(S)',
+          statusSettings: 'ACTIVE THEME: {theme}',
+          monthsShort: ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'],
+          daysShort: ['S', 'M', 'T', 'W', 'T', 'F', 'S'],
+          apps: {
+            projects: { desktop: 'Projects', winTitle: 'C:\Users\Kuanysh\Projects — File Explorer' },
+            education: { desktop: 'Education.exe', winTitle: 'Education.exe — Academic Registry (KBTU)' },
+            resume: { desktop: 'Resume.pdf', winTitle: 'Resume.pdf — Curriculum Vitae Viewer' },
+            personal: { desktop: 'Personal_Info.sys', winTitle: 'System Properties — Personal_Info.sys' },
+            cmd: { desktop: 'cmd.exe', winTitle: 'C:\Windows\System32\cmd.exe — SEVASTOLINK' },
+            trash: { desktop: 'Trash.bin', winTitle: 'Recycle Bin — Discarded Logs' },
+            settings: { desktop: 'Settings.cpl', winTitle: 'Control Panel — Display & System Settings' }
+          },
+          explorerBack: 'Back',
+          explorerUp: 'Up',
+          explorerTreeRoot: 'Desktop',
+          explorerTreeProjects: 'Projects (6)',
+          explorerStatus: '6 object(s) | C:\Users\Kuanysh\Projects',
+          copyDetailsBtn: 'Copy Details',
+          projects: [
+            {
+              file: 'Megadom.dj',
+              name: 'MEGADOM — HOUSE CATALOGUE & CONSTRUCTION PLATFORM',
+              category: 'PERSONAL PROJECT',
+              status: 'ACTIVE',
+              desc: 'A house catalogue web application created using Django and Tailwind CSS. Specifically designed for middle-aged citizens of Kazakhstan looking to build a new home of their own—taking advantage of the country\'s abundant land, the self-settlement lifestyle of older residents, and the growing desire for alternatives to crowded big cities.',
+              features: [
+                'Team Forum: Construction teams can publish service profiles featuring portfolios of previous work with detailed descriptions, Reddit-style upvoting and downvoting, and community discussions.',
+                'Material Calculation & Quality-of-Life: Users can calculate material costs for specific building projects, compare materials in a structured pros-and-cons table, and use advanced filtering and search tools to find matching house designs effortlessly.',
+                'Eco-Houses Catalogue: Following modern green housing trends, a dedicated section showcases environmentally friendly house projects.'
+              ],
+              stack: ['DJANGO', 'TAILWIND CSS', 'PYTHON', 'WEB PLATFORM']
+            },
+            {
+              file: 'Preparator_v1.py',
+              name: 'PREPARATOR (V1) — STUDY & EXAM PREPARATION PLATFORM',
+              category: 'PERSONAL PROJECT',
+              status: 'DEPLOYED',
+              desc: 'A personal study and final-exam preparation web application across five university courses, built around a Python extraction script (copy_material.py), a structured text/manifest repository on GitHub, and browser-cached study workflows. Designed for students preparing for finals under tight time constraints where messy file formats and large lecture volumes require structured pacing and active recall.',
+              features: [
+                'Session-Based Mode: Users configure their remaining time until finals and session rhythm (e.g., 2-hour sessions twice a day for 12 days / 24 sessions total) to progress through queued topics with structured study notes, active practice, and dynamic rescheduling when plans shift or topics finish early.',
+                'Free-Learning Mode & Practice Engine: Users can freely browse any course or extracted lecture, inspect formatted or raw .txt notes, generate flashcards, quizzes, or mock exams on demand, cache results locally in the browser, and track shared progress across both modes.',
+                'Automated Repo Extraction & Plan Generation: Mixed course materials (.pdf, .pptx, .docx, .ipynb, .txt, .md) are extracted into mirrored .txt files with a manifest.json index so the app can weight topics and generate personalized study plans without manual file conversion or heavy database setup.'
+              ],
+              stack: ['PYTHON (copy_material.py)', 'JAVASCRIPT', 'GITHUB', 'MANIFEST.JSON']
+            },
+            {
+              file: 'DocGen.app',
+              name: 'DOCGEN — FREELANCE DOCUMENT GENERATION PLATFORM',
+              category: 'PRODUCT CONCEPT',
+              status: 'CONCEPT',
+              desc: 'A subscription-based document generator built for freelancers and their clients. Formal contracting has become a modern standard in freelancing, guaranteeing payment and project completion under clear mutual conditions.',
+              features: [
+                'Protecting Freelancer Reliability: Contracts are crucial for independent workers—without guaranteed payment, many are discouraged from taking on jobs. Formal agreements explicitly state every condition of the engagement and provide mutual reassurance.',
+                'Simplifying Complex Agreements: Drafting proper contracts with overlapping, unstructured terms is difficult and error-prone. DocGen organizes payment terms, responsibilities, and completion conditions into a cohesive, structured workflow that makes document generation fast and understandable.'
+              ],
+              stack: ['SUBSCRIPTION SAAS', 'DOCUMENT AUTOMATION', 'WORKFLOW ENGINE']
+            },
+            {
+              file: 'Neomark_Bot.py',
+              name: 'NEOMARK — GPT-POWERED TELEGRAM CHATBOT',
+              category: 'MINOR / PERSONAL PROJECT',
+              status: 'DEPLOYED',
+              desc: 'A conversational Telegram chatbot powered by the GPT API designed to automate business communication, generate leads, and take customer orders.',
+              features: [
+                'Contextual Conversations: Learns conversation context and responds naturally to incoming user messages.',
+                'Database & Order Operations: Connects directly to databases to manage information, generate leads, and process customer order submissions.'
+              ],
+              stack: ['PYTHON', 'GPT API', 'TELEGRAM BOT API', 'DATABASES']
+            },
+            {
+              file: 'Uni_Sim.java',
+              name: 'UNIVERSITY SYSTEM SIMULATION',
+              category: 'MINOR / ACADEMIC PROJECT',
+              status: 'VERIFIED',
+              desc: 'A terminal-based Java application simulating a university management system for administrators and academic staff.',
+              features: [
+                'Role-Based Architecture: Models distinct university user roles including Student, Professor, Manager, and other administrative entities with role-specific responsibilities.',
+                'Object-Oriented Design Patterns: Built from the ground up using core OOP principles and four fundamental software design patterns.'
+              ],
+              stack: ['JAVA', 'OOP', 'DESIGN PATTERNS', 'CLI']
+            },
+            {
+              file: 'Room_Booking.ts',
+              name: 'ROOM BOOKING SYSTEM REFACTORING',
+              category: 'ACADEMIC PROJECT',
+              status: 'VERIFIED',
+              desc: 'Restructured a room-booking application to improve modularity, maintainability, and release readiness.',
+              features: [
+                'Modular Separation: Separated room data, availability logic, filtering, and validation into clean, dedicated modules.',
+                'Testing, CI & Release Engineering: Worked with a test suite of 54 automated tests across four files, and contributed to CI configuration, README documentation, risk assessment, and release-readiness materials.'
+              ],
+              stack: ['TYPESCRIPT', 'JAVASCRIPT', 'GIT', 'AUTOMATED TESTING (54 TESTS)']
+            }
+          ],
+          trashPreviewTitle: 'NOTEPAD PREVIEW',
+          trashFiles: [
+            {
+              name: 'buggy_code_v1.bak',
+              size: '14 KB',
+              content: 'SEGMENTATION FAULT AT 0x004F9A.\nNote to self: Never push directly to main at 3:40 AM before a KBTU lab defense.'
+            },
+            {
+              name: 'sleep_schedule.deleted',
+              size: '0 KB',
+              content: 'ERROR 404: Sleep cycle not found.\nReplaced with: Espresso + Sevastolink terminal debugging.'
+            },
+            {
+              name: 'xenomorph_radar_log.txt',
+              size: '42 KB',
+              content: '[SEVASTOPOL MOTION TRACKER]\n02:14 — Signal detected in Airlock B-4.\n02:15 — Distance: 12m... 8m... 3m...\n02:16 — [TRANSMISSION TERMINATED]'
+            }
+          ],
+          eduUniSection: 'UNIVERSITY OVERVIEW',
+          eduProgramSection: 'B.SC. IN INFORMATION SYSTEMS',
+          eduCoursesSection: 'RELEVANT ACADEMIC AREAS',
+          eduCopyBtn: 'Copy Academic Info',
+          eduHeading: 'KAZAKH-BRITISH TECHNICAL UNIVERSITY (KBTU)',
+          eduSub: 'Bachelor of Science in Information Systems (3rd Year) // Almaty, Kazakhstan',
+          eduUniOverview: 'Established in 2001 in Almaty, Kazakhstan, KBTU is a technical and research-oriented university focused on developing specialists who drive the country\'s technological, scientific, and economic advancement. Its academic environment unites information technology, engineering, energy, applied mathematics, and business—connecting education, research, and industry alongside international academic partnerships.',
+          eduProgramOverview: 'The B.Sc. in Information Systems sits at the intersection of information technology, software engineering, and business processes. The curriculum builds a strong foundation in how information systems are designed, developed, implemented, and applied to solve practical organizational problems—combining technical rigor with an understanding of how technology supports business operations and decision-making.',
+          eduGoal: 'Through coursework and hands-on projects, I have strengthened my analytical thinking, problem-solving, and ability to translate theoretical concepts into real-world software. My goal is to leverage this multidisciplinary foundation in software engineering, applied AI, and building impactful technology-driven solutions.',
+          eduCourses: [
+            'Programming & Software Development',
+            'Object-Oriented Programming (OOP)',
+            'Database Management',
+            'Computer Networks',
+            'Systems Analysis',
+            'Artificial Intelligence & Machine Learning Fundamentals'
+          ],
+          resumeCopyBtn: 'Copy Full Resume',
+          resumePrintBtn: 'Print Document',
+          resume: {
+            fullName: 'RAKHYMZHAN KUANYSH',
+            subtitle: 'Information Systems Student | AI-Assisted Software Development',
+            location: 'Almaty, Kazakhstan',
+            emailLabel: 'Email',
+            phoneLabel: 'Phone',
+            profileTitle: 'PROFESSIONAL PROFILE',
+            profileText: 'Third-year Information Systems student at Kazakh-British Technical University (KBTU), interested in software development, applied artificial intelligence, and digital product creation. Experienced in developing personal and academic software projects with AI coding tools, working with APIs, databases, application logic, and diverse software architectures. Focused on leveraging modern LLM-based development workflows to build practical applications, automate processes, and turn product ideas into functional software. Currently seeking opportunities to gain professional experience and contribute to technology-driven projects.',
+            eduTitle: 'EDUCATION',
+            eduSchool: 'Kazakh-British Technical University (KBTU)',
+            eduCity: 'Almaty, Kazakhstan',
+            eduDegree: 'Bachelor of Science in Information Systems | Third Year (Expected Graduation: 2028)',
+            eduRelevant: 'Relevant academic areas: Programming, Object-Oriented Programming, Database Management, Computer Networks, Systems Analysis, Software Development, and Artificial Intelligence fundamentals.',
+            skillsTitle: 'TECHNICAL SKILLS',
+            skills: [
+              { label: 'AI-Assisted Development', desc: 'LLM-based coding workflows, prompt engineering for development tasks, AI-assisted debugging, code generation, and application prototyping.' },
+              { label: 'Programming', desc: 'Practical familiarity with Python, JavaScript, TypeScript, Java, and SQL.' },
+              { label: 'Web Development', desc: 'Experience developing projects using Django, Tailwind CSS, and modern web technologies.' },
+              { label: 'AI Integration', desc: 'GPT API integration, conversational AI, Telegram bots, and database-connected automation.' },
+              { label: 'Software Concepts', desc: 'Object-Oriented Programming, Design Patterns, modular application structure, automated testing, and Git-based workflows.' },
+              { label: 'Development Tools', desc: 'Git, GitHub, AI coding assistants.' }
+            ],
+            projectsTitle: 'SELECTED PROJECTS',
+            projectsList: [
+              {
+                title: 'Megadom — House Catalogue and Construction Platform',
+                badge: 'Personal Project | Django, Tailwind CSS',
+                summary: 'Web application helping residents in Kazakhstan explore house designs, find construction services, and plan residential building projects:',
+                bullets: [
+                  'Combined a house catalogue with construction-service listings, team portfolios, discussions, upvotes, and downvotes.',
+                  'Built tools for estimating construction material costs and comparing materials by pros and cons.',
+                  'Added a dedicated catalogue for environmentally friendly eco-housing projects.'
+                ]
+              },
+              {
+                title: 'Preparator v1 — Study and Exam Preparation Platform',
+                badge: 'Personal Project | Python, JavaScript, GitHub',
+                summary: 'Study platform designed to organize university course materials and help students prepare for final exams across five courses:',
+                bullets: [
+                  'Built <code>copy_material.py</code> to extract PDF, PPTX, DOCX, IPYNB, TXT, and Markdown materials into a structured GitHub repository with a <code>manifest.json</code> index.',
+                  'Implemented a session-based learning workflow with dynamic rescheduling alongside a free-learning mode for browsing courses and lectures.',
+                  'Added flashcards, quizzes, and mock exams with browser-side caching and shared progress tracking across modes.'
+                ]
+              },
+              {
+                title: 'Neomark — GPT-Powered Telegram Chatbot',
+                badge: 'Personal Project | Python, GPT API, Telegram Bot API',
+                summary: 'Conversational Telegram bot designed to generate leads and process customer orders with contextual memory and database integration.',
+                bullets: []
+              },
+              {
+                title: 'University System Simulation',
+                badge: 'Academic Project | Java, OOP',
+                summary: 'Terminal-based university management simulation modeling Student, Professor, and Manager roles using four fundamental software design patterns.',
+                bullets: []
+              },
+              {
+                title: 'Room Booking System Refactoring',
+                badge: 'Academic Project | TypeScript, JavaScript, Git, Testing',
+                summary: 'Restructured a room-booking application into dedicated modules for data, availability, filtering, and validation; worked with a 54-test suite across four files and contributed to CI setup, README documentation, risk assessment, and release-readiness materials.',
+                bullets: []
+              }
+            ],
+            additionalTitle: 'ADDITIONAL PRODUCT DEVELOPMENT',
+            additionalHtml: '<strong>DocGen — Freelance Document Generation Platform:</strong> Product concept for a subscription-based service that simplifies creating agreements between freelancers and clients by structuring payment conditions, project responsibilities, and completion terms into a clear workflow.',
+            interestsTitle: 'INTERESTS',
+            interests: ['Applied Artificial Intelligence', 'LLM Applications', 'Software Product Development', 'Cybersecurity', 'Game Development', 'Chess', 'Fictional Writing', 'Literature'],
+            plainText: `RAKHYMZHAN KUANYSH
+Information Systems Student | AI-Assisted Software Development
+Almaty, Kazakhstan
+Email: k9308767@gmail.com | Phone: 8 707 927 3080 | GitHub: kyks77 | Telegram: @Nervhell
+
+PROFESSIONAL PROFILE
+Third-year Information Systems student at Kazakh-British Technical University (KBTU), interested in software development, applied artificial intelligence, and digital product creation. Experienced in developing personal and academic software projects with AI coding tools, working with APIs, databases, application logic, and diverse software architectures.
+
+EDUCATION
+Kazakh-British Technical University (KBTU) — B.Sc. in Information Systems | Third Year | Almaty, Kazakhstan
+
+TECHNICAL SKILLS
+- AI-Assisted Development: LLM-based coding workflows, prompt engineering, AI-assisted debugging, code generation, prototyping
+- Programming: Python, JavaScript, TypeScript, Java, SQL
+- Web Development: Django, Tailwind CSS, HTML5/CSS3
+- AI Integration: GPT API, conversational AI, Telegram bots, database-connected automation
+- Software Concepts & Tools: OOP, Design Patterns, modular architecture, testing (54-test suites), Git, GitHub
+
+SELECTED PROJECTS
+- Megadom (Django, Tailwind CSS): House catalogue, team forum with upvotes/downvotes, material cost calculator, eco-houses catalogue.
+- Preparator v1 (Python, JavaScript, GitHub): Exam prep platform across 5 courses with copy_material.py, manifest.json, session & free-learning modes, flashcards, quizzes, and mock exams.
+- Neomark (Python, GPT API, Telegram Bot API): Lead-generation and order-taking chatbot connected to databases.
+- University System Simulation (Java, OOP): Terminal university management simulation implementing 4 design patterns.
+- Room Booking System Refactoring (TypeScript, JavaScript, Git): Modular restructuring with 54 tests, CI config, README, and risk assessment.
+- DocGen (Product Concept): Subscription-based freelance contract and document generator.`
+          },
+          personalTabs: ['General & Goals', 'Skills & Interests', 'Direct Contact'],
+          personalAboutTitle: 'ABOUT ME',
+          personalPlansTitle: 'FUTURE PLANS & ROADMAP',
+          personalStackTitle: 'TECHNICAL STACK & TOOLS',
+          personalInterestsTitle: 'INTERESTS & PASSIONS',
+          personalUplinkTitle: 'DIRECT UPLINK CHANNELS',
+          personalEmailLabel: 'Email',
+          personalPhoneLabel: 'Phone / WhatsApp',
+          personalName: 'Rakhymzhan Kuanysh // Callsign: Bloodhound',
+          personalRole: '3rd-Year B.Sc. Information Systems Student at KBTU',
+          personalLoc: 'Almaty, Kazakhstan (UTC+5)',
+          personalBio: 'I am Rakhymzhan Kuanysh, a third-year Information Systems student at Kazakh-British Technical University (KBTU) in Almaty. I aspire to become one of the leading professionals in Kazakhstan\'s tech industry by building practical, high-quality software and AI-driven platforms.',
+          personalPlans: [
+            'Applying for a Master\'s degree abroad or at KBTU.',
+            'Developing high-quality applications and platforms for personal and commercial use.',
+            'Mastering vibe coding, LLM-assisted workflows, and applied artificial intelligence.',
+            'Landing a full-time software engineering role at one of the largest tech companies in Kazakhstan.'
+          ],
+          personalInterests: ['Chess', 'Fictional Writing', 'Literature', 'Cybersecurity', 'Game Development', 'Applied AI & LLMs'],
+          settingsThemeTitle: '1. COLOR THEME (BLACK + ACCENT)',
+          settingsEffectsTitle: '2. CRT & CAMERA EFFECTS',
+          settingsLinksTitle: '3. TASKBAR SOCIAL MEDIA LINKS',
+          settingsScanlinesBtn: 'CRT Scanlines',
+          settingsParallaxBtn: 'Camera Movement',
+          settingsOn: 'ON',
+          settingsOff: 'OFF',
+          settingsSaveLinksBtn: 'Save Contact URLs',
+          settingsRebootBtn: 'Replay Boot Sequence',
+          cmdWelcome: [
+            'BLOODHOUND // KR INC. [Version 10.0.1945.939]',
+            '(c) KR Corporation. Sevastolink Terminal Kernel Ready.',
+            'Type "help" for available commands.'
+          ],
+          cmdHelp: [
+            'Available commands:',
+            '  whoami         - Display operator dossier',
+            '  contact        - Display email, phone, Telegram, and GitHub',
+            '  projects       - List deployed and academic projects',
+            '  skills         - Display technical stack',
+            '  theme <color>  - Switch theme (red, blue, green, yellow, pink, violet, grey, brown)',
+            '  sleep          - Activate CRT screensaver',
+            '  clear          - Clear terminal output',
+            '  exit           - Close command prompt'
+          ],
+          cmdWhoami: 'Operator: Rakhymzhan Kuanysh (Callsign: Bloodhound) // 3rd-Year B.Sc. Information Systems @ KBTU, Almaty',
+          cmdContact: [
+            '  Email:    k9308767@gmail.com',
+            '  Phone:    8 707 927 3080',
+            '  Telegram: @Nervhell (https://t.me/Nervhell)',
+            '  GitHub:   kyks77 (https://github.com/kyks77)'
+          ],
+          cmdSkills: 'Python, Django, Tailwind CSS, JavaScript, TypeScript, Java (OOP/Design Patterns), SQL, GPT API, Telegram Bot API, Git/GitHub',
+          cmdThemeOk: 'Display palette switched to {theme}.',
+          cmdThemeErr: 'Unknown theme "{arg}". Valid: {list}',
+          cmdUnknown: '\'{cmd}\' is not recognized as an internal or external command. Type "help".'
+        },
+        ru: {
+          startLabel: 'ПУСК',
+          sleepLabel: 'Сон / Заставка',
+          rebootLabel: 'Перезагрузка ОС',
+          copiedToast: 'СКОПИРОВАНО В БУФЕР ОБМЕНА',
+          clipboardBlockedToast: 'БУФЕР ОБМЕНА ЗАБЛОКИРОВАН',
+          themeToast: 'ЦВЕТОВАЯ ТЕМА ПРИМЕНЕНА',
+          linksSavedToast: 'ССЫЛКИ КОНТАКТОВ ОБНОВЛЕНЫ',
+          desktopRefreshedToast: 'РАБОЧИЙ СТОЛ ОБНОВЛЁН',
+          audioOnToast: 'СИСТЕМНЫЙ ЗВУК: ВКЛ',
+          audioMutedToast: 'СИСТЕМНЫЙ ЗВУК: ВЫКЛ',
+          bootInit: 'ИНИЦИАЛИЗАЦИЯ ЯДРА SEVASTOLINK...',
+          bootSteps: [
+            'МОНТИРОВАНИЕ ЯДРА BLOODHOUND...',
+            'ЗАГРУЗКА ДРАЙВЕРОВ ОБОЛОЧКИ WINDOWS...',
+            'РЕНДЕРИНГ ПИКСЕЛЬНОГО ШЕЙДЕРА СВЯТИЛИЩА...',
+            'СИНХРОНИЗАЦИЯ УЗЛА АЛМАТЫ...',
+            'ДОСТУП РАЗРЕШЁН // ЗАПУСК WINDOWS'
+          ],
+          skipBoot: 'ПРОПУСТИТЬ >>',
+          hudOnline: 'SEVA-LINK // В СЕТИ',
+          hudThemePrefix: 'ТЕМА',
+          memoHeader: 'ЗАМЕТКА.TXT',
+          stickyNote: '• Рахымжан Куаныш // КБТУ ИС (3 курс)<br />• Проекты: Megadom, Preparator v1, DocGen<br />• ПКМ по рабочему столу или cmd.exe для терминала.',
+          ctxRefresh: 'Обновить рабочий стол',
+          ctxCycleTheme: 'Сменить цвет темы',
+          ctxOpenCmd: 'Открыть командную строку (cmd.exe)',
+          ctxOpenPersonal: 'Свойства системы',
+          ctxOpenSettings: 'Параметры экрана',
+          modalTitle: 'SEVASTOLINK // ПРЕДУПРЕЖДЕНИЕ БЕЗОПАСНОСТИ',
+          modalBody: 'ЗАКРЫТЫЙ СЕКТОР: Спецприказ 939 требует 5-й уровень допуска.',
+          modalOk: 'ОК',
+          screensaverTitle: 'Нажмите или коснитесь клавиши для выхода из сна',
+          winShrinkTitle: 'Свернуть',
+          winExpandTitle: 'Развернуть',
+          winCloseTitle: 'Закрыть',
+          statusReady: 'ГОТОВО // SEVASTOLINK',
+          statusEdu: 'ПОДТВЕРЖДЁННАЯ ЗАПИСЬ // КБТУ',
+          statusResume: 'РЕЗЮМЕ // РАХЫМЖАН КУАНЫШ',
+          statusPersonal: 'СВОЙСТВА СИСТЕМЫ // УЗЕЛ-09',
+          statusCmd: 'ИНТЕРАКТИВНАЯ ОБОЛОЧКА // ВВЕДИТЕ HELP',
+          statusTrash: 'УДАЛЁННЫХ ОБЪЕКТОВ: {n}',
+          statusSettings: 'АКТИВНАЯ ТЕМА: {theme}',
+          monthsShort: ['ЯНВ', 'ФЕВ', 'МАР', 'АПР', 'МАЙ', 'ИЮН', 'ИЮЛ', 'АВГ', 'СЕН', 'ОКТ', 'НОЯ', 'ДЕК'],
+          daysShort: ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'],
+          apps: {
+            projects: { desktop: 'Проекты', winTitle: 'C:\Users\Kuanysh\Projects — Проводник' },
+            education: { desktop: 'Education.exe', winTitle: 'Education.exe — Образование (КБТУ)' },
+            resume: { desktop: 'Resume.pdf', winTitle: 'Resume.pdf — Просмотр резюме' },
+            personal: { desktop: 'Personal_Info.sys', winTitle: 'Свойства системы — Personal_Info.sys' },
+            cmd: { desktop: 'cmd.exe', winTitle: 'C:\Windows\System32\cmd.exe — SEVASTOLINK' },
+            trash: { desktop: 'Корзина', winTitle: 'Корзина — Удалённые логи' },
+            settings: { desktop: 'Settings.cpl', winTitle: 'Панель управления — Экран и система' }
+          },
+          explorerBack: 'Назад',
+          explorerUp: 'Вверх',
+          explorerTreeRoot: 'Рабочий стол',
+          explorerTreeProjects: 'Проекты (6)',
+          explorerStatus: 'Объектов: 6 | C:\Users\Kuanysh\Projects',
+          copyDetailsBtn: 'Копировать описание',
+          projects: [
+            {
+              file: 'Megadom.dj',
+              name: 'MEGADOM — КАТАЛОГ ДОМОВ И СТРОИТЕЛЬНАЯ ПЛАТФОРМА',
+              category: 'ЛИЧНЫЙ ПРОЕКТ',
+              status: 'АКТИВЕН',
+              desc: 'Веб-приложение каталога домов на Django и Tailwind CSS, созданное для жителей Казахстана среднего возраста, планирующих строительство собственного дома за пределами перегруженных мегаполисов.',
+              features: [
+                'Форум бригад: Строительные команды публикуют анкеты с портфолио прошлых работ, подробным описанием услуг, системой лайков/дизлайков в стиле Reddit и обсуждениями.',
+                'Расчёт материалов и удобный поиск: Калькулятор стоимости стройматериалов, сравнительная таблица плюсов и минусов каждого материала, а также расширенная фильтрация проектов.',
+                'Каталог эко-домов: Специальный раздел с проектами экологичного и энергоэффективного жилья.'
+              ],
+              stack: ['DJANGO', 'TAILWIND CSS', 'PYTHON', 'ВЕБ-ПЛАТФОРМА']
+            },
+            {
+              file: 'Preparator_v1.py',
+              name: 'PREPARATOR (V1) — ПЛАТФОРМА ПОДГОТОВКИ К ЭКЗАМЕНАМ',
+              category: 'ЛИЧНЫЙ ПРОЕКТ',
+              status: 'ГОТОВ',
+              desc: 'Веб-приложение для подготовки к финальным экзаменам по пяти курсам на базе Python-скрипта извлечения (copy_material.py), структурированного репозитория на GitHub и локального кэширования в браузере.',
+              features: [
+                'Сессионный режим: Настройка времени до экзаменов и ритма занятий (например, по 2 часа дважды в день в течение 12 дней) с динамическим перепланированием графика.',
+                'Режим свободного обучения: Свободный просмотр лекций, генерация карточек, тестов и пробных экзаменов по запросу с общим трекингом прогресса.',
+                'Автоматическая экстракция файлов: Конвертация .pdf, .pptx, .docx, .ipynb, .txt и .md в единый текстовый формат с индексом manifest.json.'
+              ],
+              stack: ['PYTHON (copy_material.py)', 'JAVASCRIPT', 'GITHUB', 'MANIFEST.JSON']
+            },
+            {
+              file: 'DocGen.app',
+              name: 'DOCGEN — ГЕНЕРАТОР ДОГОВОРОВ ДЛЯ ФРИЛАНСЕРОВ',
+              category: 'ПРОДУКТОВЫЙ КОНЦЕПТ',
+              status: 'КОНЦЕПТ',
+              desc: 'Сервис по подписке для создания структурированных договоров между фрилансерами и заказчиками, гарантирующий прозрачные условия оплаты и выполнения работ.',
+              features: [
+                'Защита и уверенность сторон: Чёткая фиксация всех условий работы, сроков и гарантий оплаты.',
+                'Структурирование сложных условий: Превращает разрозненные договорённости в понятный и быстрый пошаговый процесс генерации юридически выверенного документа.'
+              ],
+              stack: ['SUBSCRIPTION SAAS', 'АВТОМАТИЗАЦИЯ ДОКУМЕНТОВ', 'WORKFLOW']
+            },
+            {
+              file: 'Neomark_Bot.py',
+              name: 'NEOMARK — TELEGRAM ЧАТ-БОТ НА БАЗЕ GPT',
+              category: 'ЛИЧНЫЙ МИНИ-ПРОЕКТ',
+              status: 'ГОТОВ',
+              desc: 'Диалоговый Telegram-бот на базе GPT API для генерации лидов, общения с клиентами и приёма заказов.',
+              features: [
+                'Контекстные диалоги: Учитывает историю переписки и отвечает на вопросы пользователей.',
+                'Интеграция с базами данных: Сохраняет заявки, обрабатывает заказы и автоматизирует коммуникацию.'
+              ],
+              stack: ['PYTHON', 'GPT API', 'TELEGRAM BOT API', 'БАЗЫ ДАННЫХ']
+            },
+            {
+              file: 'Uni_Sim.java',
+              name: 'СИМУЛЯЦИЯ УНИВЕРСИТЕТСКОЙ СИСТЕМЫ',
+              category: 'УЧЕБНЫЙ ПРОЕКТ',
+              status: 'ПРОВЕРЕНО',
+              desc: 'Консольное Java-приложение, моделирующее работу информационной системы университета.',
+              features: [
+                'Ролевая модель: Поддержка ролей Студента, Профессора, Менеджера и других участников учебного процесса.',
+                'Паттерны проектирования: Реализовано с применением принципов ООП и 4 базовых паттернов проектирования.'
+              ],
+              stack: ['JAVA', 'OOP', 'DESIGN PATTERNS', 'CLI']
+            },
+            {
+              file: 'Room_Booking.ts',
+              name: 'РЕФАКТОРИНГ СИСТЕМЫ БРОНИРОВАНИЯ АУДИТОРИЙ',
+              category: 'УЧЕБНЫЙ ПРОЕКТ',
+              status: 'ПРОВЕРЕНО',
+              desc: 'Реструктуризация приложения бронирования помещений для повышения модульности и надёжности кода.',
+              features: [
+                'Модульная архитектура: Разделение данных, логики доступности, фильтрации и валидации на независимые модули.',
+                'Тестирование и CI: Работа с набором из 54 тестов в 4 файлах, настройка CI, документация README и оценка рисков релиза.'
+              ],
+              stack: ['TYPESCRIPT', 'JAVASCRIPT', 'GIT', '54 ТЕСТА']
+            }
+          ],
+          trashPreviewTitle: 'ПРЕДПРОСМОТР БЛОКНОТА',
+          trashFiles: [
+            {
+              name: 'buggy_code_v1.bak',
+              size: '14 КБ',
+              content: 'SEGMENTATION FAULT AT 0x004F9A.\nЗаметка: Никогда не пушить в main в 3:40 утра перед защитой лабы в КБТУ.'
+            },
+            {
+              name: 'sleep_schedule.deleted',
+              size: '0 КБ',
+              content: 'ОШИБКА 404: Режим сна не найден.\nЗаменено на: Эспрессо + отладка терминала Sevastolink.'
+            },
+            {
+              name: 'xenomorph_radar_log.txt',
+              size: '42 КБ',
+              content: '[ДАТЧИК ДВИЖЕНИЯ СЕВАСТОПОЛЯ]\n02:14 — Сигнал в шлюзе B-4.\n02:15 — Дистанция: 12м... 8м... 3м...\n02:16 — [СВЯЗЬ ПРЕРВАНА]'
+            }
+          ],
+          eduUniSection: 'ОБ УНИВЕРСИТЕТЕ',
+          eduProgramSection: 'БАКАЛАВРИАТ «ИНФОРМАЦИОННЫЕ СИСТЕМЫ»',
+          eduCoursesSection: 'ПРОФИЛЬНЫЕ ДИСЦИПЛИНЫ',
+          eduCopyBtn: 'Копировать информацию',
+          eduHeading: 'КАЗАХСТАНСКО-БРИТАНСКИЙ ТЕХНИЧЕСКИЙ УНИВЕРСИТЕТ (КБТУ)',
+          eduSub: 'Бакалавр информационных систем (3 курс) // Алматы, Казахстан',
+          eduUniOverview: 'Основанный в 2001 году в Алматы, КБТУ является ведущим техническим и исследовательским университетом Казахстана, объединяющим ИТ, инженерию, энергетику, прикладную математику и бизнес в тесной связке с индустрией и международными партнёрами.',
+          eduProgramOverview: 'Программа бакалавриата «Информационные системы» находится на стыке ИТ, разработки ПО и бизнес-процессов, обучая проектированию, внедрению и применению информационных систем для решения практических задач организаций.',
+          eduGoal: 'Моя цель — использовать эту междисциплинарную базу в программной инженерии, прикладном ИИ и создании полезных технологических продуктов.',
+          eduCourses: [
+            'Программирование и разработка ПО',
+            'Объектно-ориентированное программирование',
+            'Управление базами данных',
+            'Компьютерные сети',
+            'Системный анализ',
+            'Основы ИИ и машинного обучения'
+          ],
+          resumeCopyBtn: 'Копировать резюме',
+          resumePrintBtn: 'Печать',
+          resume: {
+            fullName: 'РАХЫМЖАН КУАНЫШ',
+            subtitle: 'Студент «Информационных систем» | AI-Assisted разработка ПО',
+            location: 'Алматы, Казахстан',
+            emailLabel: 'Почта',
+            phoneLabel: 'Телефон',
+            profileTitle: 'ПРОФЕССИОНАЛЬНЫЙ ПРОФИЛЬ',
+            profileText: 'Студент 3-го курса Казахстанско-Британского технического университета (КБТУ) по специальности «Информационные системы», специализирующийся на разработке ПО, прикладном искусственном интеллекте и создании цифровых продуктов. Имею опыт разработки личных и учебных проектов с использованием AI-инструментов программирования, работы с API, базами данных, бизнес-логикой и различными архитектурами ПО. Ориентирован на применение современных LLM-подходов для создания практичных приложений, автоматизации процессов и воплощения продуктовых идей в работающий софт. Открыт к стажировкам и проектной работе в технологических компаниях.',
+            eduTitle: 'ОБРАЗОВАНИЕ',
+            eduSchool: 'Казахстанско-Британский технический университет (КБТУ)',
+            eduCity: 'Алматы, Казахстан',
+            eduDegree: 'Бакалавр информационных систем | 3-й курс (ожидаемый выпуск: 2028)',
+            eduRelevant: 'Профильные дисциплины: программирование, объектно-ориентированное программирование, управление базами данных, компьютерные сети, системный анализ, разработка ПО и основы искусственного интеллекта.',
+            skillsTitle: 'ТЕХНИЧЕСКИЕ НАВЫКИ',
+            skills: [
+              { label: 'AI-Assisted разработка', desc: 'LLM-ориентированные процессы разработки, промпт-инжиниринг для задач программирования, отладка с помощью ИИ, генерация кода и прототипирование.' },
+              { label: 'Языки программирования', desc: 'Практический опыт работы с Python, JavaScript, TypeScript, Java и SQL.' },
+              { label: 'Веб-разработка', desc: 'Разработка веб-приложений с использованием Django, Tailwind CSS и современных веб-технологий.' },
+              { label: 'Интеграция ИИ', desc: 'Интеграция GPT API, диалоговый ИИ, Telegram-боты и автоматизация с подключением баз данных.' },
+              { label: 'Инженерные концепции', desc: 'ООП, паттерны проектирования, модульная архитектура, автоматизированное тестирование и Git-процессы.' },
+              { label: 'Инструменты разработки', desc: 'Git, GitHub, AI-ассистенты программирования.' }
+            ],
+            projectsTitle: 'ИЗБРАННЫЕ ПРОЕКТЫ',
+            projectsList: [
+              {
+                title: 'Megadom — Каталог домов и строительная платформа',
+                badge: 'Личный проект | Django, Tailwind CSS',
+                summary: 'Веб-приложение, помогающее жителям Казахстана выбирать проекты домов, находить строительные бригады и планировать строительство:',
+                bullets: [
+                  'Объединил каталог домов с анкетами строительных бригад, портфолио работ, обсуждениями и системой голосования.',
+                  'Реализовал инструменты расчёта стоимости стройматериалов и сравнительную таблицу их плюсов и минусов.',
+                  'Добавил отдельный каталог экологичных и энергоэффективных домов.'
+                ]
+              },
+              {
+                title: 'Preparator v1 — Платформа подготовки к экзаменам',
+                badge: 'Личный проект | Python, JavaScript, GitHub',
+                summary: 'Учебная платформа для систематизации материалов и подготовки к финальным экзаменам по пяти университетским курсам:',
+                bullets: [
+                  'Создал скрипт <code>copy_material.py</code> для извлечения PDF, PPTX, DOCX, IPYNB, TXT и Markdown в структурированный GitHub-репозиторий с индексом <code>manifest.json</code>.',
+                  'Реализовал сессионный режим обучения с динамическим перепланированием графика и режим свободного изучения лекций.',
+                  'Добавил флешкарты, тесты и пробные экзамены с кэшированием в браузере и общим отслеживанием прогресса.'
+                ]
+              },
+              {
+                title: 'Neomark — Telegram чат-бот на базе GPT',
+                badge: 'Личный проект | Python, GPT API, Telegram Bot API',
+                summary: 'Диалоговый Telegram-бот для лидогенерации и приёма заказов клиентов с контекстной памятью и интеграцией баз данных.',
+                bullets: []
+              },
+              {
+                title: 'Симуляция университетской системы',
+                badge: 'Учебный проект | Java, ООП',
+                summary: 'Консольная симуляция управления университетом с ролями Студента, Профессора и Менеджера на основе четырёх паттернов проектирования.',
+                bullets: []
+              },
+              {
+                title: 'Рефакторинг системы бронирования аудиторий',
+                badge: 'Учебный проект | TypeScript, JavaScript, Git, Тестирование',
+                summary: 'Разделил приложение бронирования на независимые модули данных, доступности, фильтрации и валидации; работал с набором из 54 тестов в 4 файлах, настройкой CI, README и оценкой рисков релиза.',
+                bullets: []
+              }
+            ],
+            additionalTitle: 'ДОПОЛНИТЕЛЬНЫЕ РАЗРАБОТКИ',
+            additionalHtml: '<strong>DocGen — Платформа генерации документов для фрилансеров:</strong> Продуктовый концепт сервиса по подписке, упрощающего составление договоров между фрилансерами и заказчиками за счёт чёткого структурирования условий оплаты, обязанностей и сроков.',
+            interestsTitle: 'ИНТЕРЕСЫ',
+            interests: ['Прикладной ИИ', 'LLM-приложения', 'Разработка цифровых продуктов', 'Кибербезопасность', 'Разработка игр', 'Шахматы', 'Художественное письмо', 'Литература'],
+            plainText: `РАХЫМЖАН КУАНЫШ
+Студент «Информационных систем» | AI-Assisted разработка ПО
+Алматы, Казахстан
+Email: k9308767@gmail.com | Телефон: 8 707 927 3080 | GitHub: kyks77 | Telegram: @Nervhell
+
+ПРОФЕССИОНАЛЬНЫЙ ПРОФИЛЬ
+Студент 3-го курса КБТУ (Алматы) по специальности «Информационные системы». Занимаюсь разработкой веб-приложений, прикладным ИИ и автоматизацией с помощью LLM.
+
+ОБРАЗОВАНИЕ
+Казахстанско-Британский технический университет (КБТУ) — Бакалавр информационных систем | 3-й курс | Алматы
+
+ТЕХНИЧЕСКИЕ НАВЫКИ
+- AI-Assisted разработка: LLM-процессы, промпт-инжиниринг, отладка и прототипирование с ИИ
+- Программирование: Python, JavaScript, TypeScript, Java, SQL
+- Веб-разработка: Django, Tailwind CSS, HTML5/CSS3
+- Интеграция ИИ: GPT API, Telegram Bot API, автоматизация с БД
+- Инструменты и концепции: ООП, паттерны проектирования, тестирование (54 теста), Git, GitHub
+
+ИЗБРАННЫЕ ПРОЕКТЫ
+- Megadom (Django, Tailwind CSS): Каталог домов, форум бригад, калькулятор материалов, каталог эко-домов.
+- Preparator v1 (Python, JavaScript, GitHub): Подготовка к экзаменам по 5 курсам, copy_material.py, manifest.json, тесты и флешкарты.
+- Neomark (Python, GPT API, Telegram Bot API): Чат-бот для лидогенерации и приёма заказов.
+- Симуляция университетской системы (Java, ООП): Консольная система с 4 паттернами проектирования.
+- Рефакторинг системы бронирования (TypeScript, JavaScript, Git): Модульная архитектура, 54 теста, CI и документация.
+- DocGen (Концепт): Генератор договоров для фрилансеров.`
+          },
+          personalTabs: ['Общие и цели', 'Навыки и интересы', 'Контакты'],
+          personalAboutTitle: 'ОБО МНЕ',
+          personalPlansTitle: 'ПЛАНЫ И ЦЕЛИ',
+          personalStackTitle: 'ТЕХНОЛОГИЧЕСКИЙ СТЕК И ИНСТРУМЕНТЫ',
+          personalInterestsTitle: 'ИНТЕРЕСЫ И УВЛЕЧЕНИЯ',
+          personalUplinkTitle: 'ПРЯМЫЕ КАНАЛЫ СВЯЗИ',
+          personalEmailLabel: 'Эл. почта',
+          personalPhoneLabel: 'Телефон / WhatsApp',
+          personalName: 'Рахымжан Куаныш // Позывной: Bloodhound',
+          personalRole: 'Студент 3 курса бакалавриата «Информационные системы» в КБТУ',
+          personalLoc: 'Алматы, Казахстан (UTC+5)',
+          personalBio: 'Я Рахымжан Куаныш, студент 3 курса КБТУ (Алматы) по специальности «Информационные системы». Стремлюсь стать одним из сильных специалистов ИТ-индустрии Казахстана, создавая качественные приложения и AI-платформы.',
+          personalPlans: [
+            'Поступление в магистратуру за рубежом или в КБТУ.',
+            'Разработка качественных приложений и платформ для личного и коммерческого использования.',
+            'Освоение vibe coding, LLM-инструментов и прикладного искусственного интеллекта.',
+            'Трудоустройство на полную ставку в одну из крупнейших технологических компаний Казахстана.'
+          ],
+          personalInterests: ['Шахматы', 'Художественное письмо', 'Литература', 'Кибербезопасность', 'Разработка игр', 'Прикладной ИИ и LLM'],
+          settingsThemeTitle: '1. ЦВЕТОВАЯ ТЕМА (ЧЁРНЫЙ + АКЦЕНТ)',
+          settingsEffectsTitle: '2. ЭФФЕКТЫ CRT И КАМЕРЫ',
+          settingsLinksTitle: '3. ССЫЛКИ СОЦСЕТЕЙ В ТРЕЕ',
+          settingsScanlinesBtn: 'CRT Сканлайны',
+          settingsParallaxBtn: 'Движение камеры',
+          settingsOn: 'ВКЛ',
+          settingsOff: 'ВЫКЛ',
+          settingsSaveLinksBtn: 'Сохранить ссылки',
+          settingsRebootBtn: 'Повторить загрузку',
+          cmdWelcome: [
+            'BLOODHOUND // KR INC. [Версия 10.0.1945.939]',
+            '(c) Корпорация KR. Ядро терминала Sevastolink готово к работе.',
+            'Введите "help" для списка доступных команд.'
+          ],
+          cmdHelp: [
+            'Доступные команды:',
+            '  whoami         - Показать досье оператора',
+            '  contact        - Показать почту, телефон, Telegram и GitHub',
+            '  projects       - Список реализованных и учебных проектов',
+            '  skills         - Показать технический стек',
+            '  theme <цвет>   - Сменить тему (red, blue, green, yellow, pink, violet, grey, brown)',
+            '  sleep          - Включить CRT-заставку',
+            '  clear          - Очистить экран терминала',
+            '  exit           - Закрыть командную строку'
+          ],
+          cmdWhoami: 'Оператор: Рахымжан Куаныш (Позывной: Bloodhound) // 3-й курс «Информационные системы» @ КБТУ, Алматы',
+          cmdContact: [
+            '  Почта:    k9308767@gmail.com',
+            '  Телефон:  8 707 927 3080',
+            '  Telegram: @Nervhell (https://t.me/Nervhell)',
+            '  GitHub:   kyks77 (https://github.com/kyks77)'
+          ],
+          cmdSkills: 'Python, Django, Tailwind CSS, JavaScript, TypeScript, Java (ООП/Паттерны), SQL, GPT API, Telegram Bot API, Git/GitHub',
+          cmdThemeOk: 'Палитра дисплея переключена на {theme}.',
+          cmdThemeErr: 'Неизвестная тема "{arg}". Доступны: {list}',
+          cmdUnknown: 'Команда \'{cmd}\' не распознана. Введите "help".'
+        },
+        kz: {
+          startLabel: 'БАСТАУ',
+          sleepLabel: 'Ұйқы режимі / Экран сақтағыш',
+          rebootLabel: 'Жүйені қайта жүктеу',
+          copiedToast: 'АЛМАСУ БУФЕРІНЕ КӨШІРІЛДІ',
+          clipboardBlockedToast: 'АЛМАСУ БУФЕРІ БҰҒАТТАЛҒАН',
+          themeToast: 'ТҮС ТАҚЫРЫБЫ ОРНАТЫЛДЫ',
+          linksSavedToast: 'БАЙЛАНЫС СІЛТЕМЕЛЕРІ ЖАҢАРТЫЛДЫ',
+          desktopRefreshedToast: 'ЖҰМЫС ҮСТЕЛІ ЖАҢАРТЫЛДЫ',
+          audioOnToast: 'ЖҮЙЕЛІК ДЫБЫС: ҚОСУЛЫ',
+          audioMutedToast: 'ЖҮЙЕЛІК ДЫБЫС: ӨШІРУЛІ',
+          bootInit: 'SEVASTOLINK ЯДРОСЫ ІСКЕ ҚОСЫЛУДА...',
+          bootSteps: [
+            'BLOODHOUND ЯДРОСЫ ЖҮКТЕЛУДЕ...',
+            'WINDOWS ҚАБЫҚША ДРАЙВЕРЛЕРІ ОРНАТЫЛУДА...',
+            'ПИКСЕЛЬДІК ШЕЙДЕР РЕНДЕРЛЕНУДЕ...',
+            'АЛМАТЫ ТҮЙІНІМЕН СИНХРОНДАУ...',
+            'РҰҚСАТ БЕРІЛДІ // WINDOWS ІСКЕ ҚОСЫЛУДА'
+          ],
+          skipBoot: 'ӨТКІЗІП ЖІБЕРУ >>',
+          hudOnline: 'SEVA-LINK // ЖЕЛІДЕ',
+          hudThemePrefix: 'ТАҚЫРЫП',
+          memoHeader: 'ЖАЗБА.TXT',
+          stickyNote: '• Рахымжан Қуаныш // ҚБТУ АЖ (3 курс)<br />• Жобалар: Megadom, Preparator v1, DocGen<br />• Терминал үшін cmd.exe ашыңыз.',
+          ctxRefresh: 'Жұмыс үстелін жаңарту',
+          ctxCycleTheme: 'Тақырып түсін ауыстыру',
+          ctxOpenCmd: 'Командалық жолды ашу (cmd.exe)',
+          ctxOpenPersonal: 'Жүйе сипаттары',
+          ctxOpenSettings: 'Экран баптаулары',
+          modalTitle: 'SEVASTOLINK // ҚАУІПСІЗДІК ЕСКЕРТУІ',
+          modalBody: 'ЖАБЫҚ СЕКТОР: 939-арнайы бұйрық 5-деңгейлі рұқсатты талап етеді.',
+          modalOk: 'ЖАРАЙДЫ',
+          screensaverTitle: 'Ояту үшін тінтуірді басыңыз немесе пернені теріңіз',
+          winShrinkTitle: 'Кішірейту',
+          winExpandTitle: 'Үлкейту',
+          winCloseTitle: 'Жабу',
+          statusReady: 'ДАЙЫН // SEVASTOLINK',
+          statusEdu: 'РАСТАЛҒАН АКАДЕМИЯЛЫҚ ЖАЗБА // ҚБТУ',
+          statusResume: 'ТҮЙІНДЕМЕ // РАХЫМЖАН ҚУАНЫШ',
+          statusPersonal: 'ЖҮЙЕ СИПАТТАРЫ // ТҮЙІН-09',
+          statusCmd: 'ИНТЕРАКТИВТІ ТЕРМИНАЛ // HELP ТЕРІҢІЗ',
+          statusTrash: 'ЖОЙЫЛҒАН НЫСАНДАР: {n}',
+          statusSettings: 'БЕЛСЕНДІ ТАҚЫРЫП: {theme}',
+          monthsShort: ['ҚАҢ', 'АҚП', 'НАУ', 'СӘУ', 'МАМ', 'МАУ', 'ШІЛ', 'ТАМ', 'ҚЫР', 'ҚАЗ', 'ҚАР', 'ЖЕЛ'],
+          daysShort: ['Жс', 'Дс', 'Сс', 'Ср', 'Бс', 'Жм', 'Сб'],
+          apps: {
+            projects: { desktop: 'Жобалар', winTitle: 'C:\Users\Kuanysh\Projects — Жетектеуші' },
+            education: { desktop: 'Education.exe', winTitle: 'Education.exe — Білім деректері (ҚБТУ)' },
+            resume: { desktop: 'Resume.pdf', winTitle: 'Resume.pdf — Түйіндеме құжаты' },
+            personal: { desktop: 'Personal_Info.sys', winTitle: 'Жүйе сипаттары — Personal_Info.sys' },
+            cmd: { desktop: 'cmd.exe', winTitle: 'C:\Windows\System32\cmd.exe — SEVASTOLINK' },
+            trash: { desktop: 'Себет', winTitle: 'Себет — Жойылған файлдар' },
+            settings: { desktop: 'Settings.cpl', winTitle: 'Басқару тақтасы — Экран баптаулары' }
+          },
+          explorerBack: 'Артқа',
+          explorerUp: 'Жоғары',
+          explorerTreeRoot: 'Жұмыс үстелі',
+          explorerTreeProjects: 'Жобалар (6)',
+          explorerStatus: 'Нысандар: 6 | C:\Users\Kuanysh\Projects',
+          copyDetailsBtn: 'Сипаттаманы көшіру',
+          projects: [
+            {
+              file: 'Megadom.dj',
+              name: 'MEGADOM — ҮЙЛЕР КАТАЛОГЫ ЖӘНЕ ҚҰРЫЛЫС ПЛАТФОРМАСЫ',
+              category: 'ЖЕКЕ ЖОБА',
+              status: 'БЕЛСЕНДІ',
+              desc: 'Django және Tailwind CSS негізінде жасалған үйлер каталогы веб-қосымшасы. Қазақстанның орта жастағы азаматтарына жеке үй салуды жоспарлауға және құрылыс бригадаларын табуға арналған.',
+              features: [
+                'Бригадалар форумы: Құрылыс топтары бұрынғы жұмыстарының портфолиосын жариялап, Reddit стилінде дауыс жинай алады.',
+                'Материалдарды есептеу: Құрылыс материалдарының құнын есептеу, артықшылықтары мен кемшіліктерін салыстыру кестесі және кеңейтілген іздеу.',
+                'Эко-үйлер каталогы: Экологиялық таза және заманауи үй жобаларына арналған арнайы бөлім.'
+              ],
+              stack: ['DJANGO', 'TAILWIND CSS', 'PYTHON', 'ВЕБ-ПЛАТФОРМА']
+            },
+            {
+              file: 'Preparator_v1.py',
+              name: 'PREPARATOR (V1) — ЕМТИХАНҒА ДАЙЫНДЫҚ ПЛАТФОРМАСЫ',
+              category: 'ЖЕКЕ ЖОБА',
+              status: 'ДАЙЫН',
+              desc: 'Бес университеттік пән бойынша қорытынды емтихандарға дайындалуға арналған веб-қосымша (copy_material.py скрипті және GitHub манифест репозиториі негізінде).',
+              features: [
+                'Сессиялық режим: Емтиханға дейінгі уақытты жоспарлау және кесте өзгергенде тақырыптарды автоматты қайта бөлу.',
+                'Еркін оқу режимі: Дәрістерді еркін қарау, флешкарталар, тесттер және сынақ емтихандарын генерациялау.',
+                'Автоматты файл экстракциясы: .pdf, .pptx, .docx, .ipynb, .txt және .md файлдарын бірыңғай .txt және manifest.json форматына түрлендіру.'
+              ],
+              stack: ['PYTHON (copy_material.py)', 'JAVASCRIPT', 'GITHUB', 'MANIFEST.JSON']
+            },
+            {
+              file: 'DocGen.app',
+              name: 'DOCGEN — ФРИЛАНСЕРЛЕРГЕ АРНАЛҒАН ҚҰЖАТ ГЕНЕРАТОРЫ',
+              category: 'ӨНІМ ТҰЖЫРЫМДАМАСЫ',
+              status: 'ТҰЖЫРЫМДАМА',
+              desc: 'Фрилансерлер мен тапсырыс берушілер арасындағы келісімшарттарды құрылымдалған түрде жылдам жасауға арналған жазылым сервисі.',
+              features: [
+                'Төлем мен жұмыс кепілдігі: Екі тараптың міндеттері мен шарттарын нақты бекіту.',
+                'Құжат жасауды оңайлату: Күрделі шарттарды түсінікті әрі жүйелі процесс арқылы дайын келісімшартқа айналдыру.'
+              ],
+              stack: ['SUBSCRIPTION SAAS', 'ҚҰЖАТ АВТОМАТТАНДЫРУ', 'WORKFLOW']
+            },
+            {
+              file: 'Neomark_Bot.py',
+              name: 'NEOMARK — GPT НЕГІЗІНДЕГІ TELEGRAM ЧАТ-БОТЫ',
+              category: 'ЖЕКЕ ШАҒЫН ЖОБА',
+              status: 'ДАЙЫН',
+              desc: 'Лидтерді жинауға, клиенттерге жауап беруге және тапсырыстар қабылдауға арналған GPT Telegram чат-боты.',
+              features: [
+                'Контекстік сөйлесу: Хабарламалар контекстін түсініп, табиғи жауап береді.',
+                'Деректер қорымен жұмыс: Тапсырыстарды тіркеп, деректер қорымен өзара әрекеттеседі.'
+              ],
+              stack: ['PYTHON', 'GPT API', 'TELEGRAM BOT API', 'ДЕРЕКТЕР ҚОРЫ']
+            },
+            {
+              file: 'Uni_Sim.java',
+              name: 'УНИВЕРСИТЕТ ЖҮЙЕСІНІҢ СИМУЛЯЦИЯСЫ',
+              category: 'ОҚУ ЖОБАСЫ',
+              status: 'ТЕКСЕРІЛГЕН',
+              desc: 'Университет әкімшілігіне арналған консольдік Java бағдарламасы.',
+              features: [
+                'Рөлдік жүйе: Студент, Профессор, Менеджер және басқа рөлдерді модельдеу.',
+                'Жобалау үлгілері: ООП қағидалары мен 4 негізгі Design Pattern қолданылған.'
+              ],
+              stack: ['JAVA', 'OOP', 'DESIGN PATTERNS', 'CLI']
+            },
+            {
+              file: 'Room_Booking.ts',
+              name: 'БӨЛМЕЛЕРДІ БРОНДАУ ЖҮЙЕСІН РЕФАКТОРИНГТЕУ',
+              category: 'ОҚУ ЖОБАСЫ',
+              status: 'ТЕКСЕРІЛГЕН',
+              desc: 'Код құрылымын жақсарту және модульділікті арттыру мақсатында бөлме брондау қосымшасын қайта құрылымдау.',
+              features: [
+                'Модульдік бөлу: Деректерді, қолжетімділік логикасын, сүзгілеуді және валидацияны бөлек модульдерге бөлу.',
+                'Тестілеу және CI: 4 файлдағы 54 тестпен жұмыс, CI конфигурациясы және README құжаттамасы.'
+              ],
+              stack: ['TYPESCRIPT', 'JAVASCRIPT', 'GIT', '54 ТЕСТ']
+            }
+          ],
+          trashPreviewTitle: 'БЛОКНОТТА ҚАРАУ',
+          trashFiles: [
+            {
+              name: 'buggy_code_v1.bak',
+              size: '14 КБ',
+              content: 'SEGMENTATION FAULT AT 0x004F9A.\nЕскертпе: ҚБТУ зертханалық жұмысының алдында түнгі 3:40-та main-ге тікелей жібермеу керек.'
+            },
+            {
+              name: 'sleep_schedule.deleted',
+              size: '0 КБ',
+              content: 'ҚАТЕ 404: Ұйқы кестесі табылмады.\nАуыстырылды: Эспрессо + Sevastolink терминалын баптау.'
+            },
+            {
+              name: 'xenomorph_radar_log.txt',
+              size: '42 КБ',
+              content: '[СЕВАСТОПОЛЬ ҚОЗҒАЛЫС ДАТЧИГІ]\n02:14 — B-4 шлюзінде сигнал анықталды.\n02:15 — Қашықтық: 12м... 8м... 3м...\n02:16 — [БАЙЛАНЫС ҮЗІЛДІ]'
+            }
+          ],
+          eduUniSection: 'УНИВЕРСИТЕТ ТУРАЛЫ',
+          eduProgramSection: '«АҚПАРАТТЫҚ ЖҮЙЕЛЕР» БАКАЛАВРИАТЫ',
+          eduCoursesSection: 'НЕГІЗГІ АКАДЕМИЯЛЫҚ БАҒЫТТАР',
+          eduCopyBtn: 'Ақпаратты көшіру',
+          eduHeading: 'ҚАЗАҚСТАН-БРИТАН ТЕХНИКАЛЫҚ УНИВЕРСИТЕТІ (ҚБТУ)',
+          eduSub: 'Ақпараттық жүйелер бакалавры (3 курс) // Алматы, Қазақстан',
+          eduUniOverview: '2001 жылы Алматы қаласында құрылған ҚБТУ — ақпараттық технологиялар, инженерия, энергетика, қолданбалы математика және бизнес бағыттарын біріктіретін жетекші техникалық және зерттеу университеті.',
+          eduProgramOverview: '«Ақпараттық жүйелер» бакалавриат бағдарламасы АТ, бағдарламалық жасақтама және бизнес-процестердің тоғысында орналасқан және ұйымдардағы практикалық мәселелерді шешуге үйретеді.',
+          eduGoal: 'Мақсатым — осы пәнаралық білімді бағдарламалық инженерияда, қолданбалы ЖИ-де және пайдалы технологиялық өнімдер жасауда қолдану.',
+          eduCourses: [
+            'Бағдарламалау және БЖ әзірлеу',
+            'Объектіге бағытталған бағдарламалау',
+            'Деректер қорын басқару',
+            'Компьютерлік желілер',
+            'Жүйелік талдау',
+            'ЖИ және машиналық оқыту негіздері'
+          ],
+          resumeCopyBtn: 'Түйіндемені көшіру',
+          resumePrintBtn: 'Басып шығару',
+          resume: {
+            fullName: 'РАХЫМЖАН ҚУАНЫШ',
+            subtitle: '«Ақпараттық жүйелер» студенті | AI-Assisted бағдарламалық жасақтама әзірлеу',
+            location: 'Алматы, Қазақстан',
+            emailLabel: 'Пошта',
+            phoneLabel: 'Телефон',
+            profileTitle: 'КӘСІБИ ПРОФИЛЬ',
+            profileText: 'Алматы қаласындағы Қазақстан-Британ техникалық университетінің (ҚБТУ) «Ақпараттық жүйелер» мамандығының 3-курс студенті. Бағдарламалық жасақтама әзірлеу, қолданбалы жасанды интеллект және цифрлық өнімдер жасау бағытына қызығамын. AI бағдарламалау құралдарымен жеке және оқу жобаларын әзірлеу, API, деректер қоры, қосымша логикасы және түрлі бағдарламалық архитектуралармен жұмыс істеу тәжірибем бар. Практикалық қосымшалар жасау, процестерді автоматтандыру және өнім идеяларын жұмыс істейтін БЖ-ға айналдыру үшін заманауи LLM тәсілдерін қолданамын.',
+            eduTitle: 'БІЛІМІ',
+            eduSchool: 'Қазақстан-Британ техникалық университеті (ҚБТУ)',
+            eduCity: 'Алматы, Қазақстан',
+            eduDegree: 'Ақпараттық жүйелер бакалавры | 3-курс (күтілетін бітіру жылы: 2028)',
+            eduRelevant: 'Негізгі пәндер: Бағдарламалау, Объектіге бағытталған бағдарламалау, Деректер қорын басқару, Компьютерлік желілер, Жүйелік талдау, БЖ әзірлеу және Жасанды интеллект негіздері.',
+            skillsTitle: 'ТЕХНИКАЛЫҚ ДАҒДЫЛАР',
+            skills: [
+              { label: 'AI-Assisted әзірлеу', desc: 'LLM негізіндегі кодтау процестері, әзірлеу тапсырмаларына арналған промпт-инжиниринг, ЖИ көмегімен жөндеу (debugging), код генерациясы және прототиптеу.' },
+              { label: 'Бағдарламалау тілдері', desc: 'Python, JavaScript, TypeScript, Java және SQL тілдерімен практикалық тәжірибе.' },
+              { label: 'Веб-әзірлеу', desc: 'Django, Tailwind CSS және заманауи веб-технологиялар арқылы жобалар жасау.' },
+              { label: 'ЖИ интеграциясы', desc: 'GPT API интеграциясы, диалогтық ЖИ, Telegram-боттар және деректер қорымен байланысқан автоматтандыру.' },
+              { label: 'Инженерлік тұжырымдамалар', desc: 'ООП, жобалау үлгілері (Design Patterns), модульдік құрылым, автоматтандырылған тестілеу және Git процестері.' },
+              { label: 'Әзірлеу құралдары', desc: 'Git, GitHub, AI кодтау көмекшілері.' }
+            ],
+            projectsTitle: 'ТАҢДАУЛЫ ЖОБАЛАР',
+            projectsList: [
+              {
+                title: 'Megadom — Үйлер каталогы және құрылыс платформасы',
+                badge: 'Жеке жоба | Django, Tailwind CSS',
+                summary: 'Қазақстан тұрғындарына үй жобаларын таңдауға, құрылыс бригадаларын табуға және құрылысты жоспарлауға көмектесетін веб-қосымша:',
+                bullets: [
+                  'Үйлер каталогын құрылыс бригадаларының портфолиосы, талқылаулары және дауыс беру жүйесімен біріктірдім.',
+                  'Құрылыс материалдарының құнын есептеу және артықшылықтары мен кемшіліктерін салыстыру құралдарын жасадым.',
+                  'Экологиялық таза эко-үйлерге арналған жеке каталог қостым.'
+                ]
+              },
+              {
+                title: 'Preparator v1 — Емтиханға дайындық платформасы',
+                badge: 'Жеке жоба | Python, JavaScript, GitHub',
+                summary: 'Бес университеттік пән бойынша материалдарды жүйелеп, қорытынды емтихандарға дайындалуға арналған оқу платформасы:',
+                bullets: [
+                  'PDF, PPTX, DOCX, IPYNB, TXT және Markdown файлдарын <code>manifest.json</code> индексі бар GitHub репозиториіне шығару үшін <code>copy_material.py</code> скриптін жаздым.',
+                  'Кестені динамикалық қайта жоспарлайтын сессиялық оқу режимін және дәрістерді еркін қарау режимін іске асырдым.',
+                  'Браузерде кэштелетін флешкарталар, тесттер және сынақ емтихандарын қостым.'
+                ]
+              },
+              {
+                title: 'Neomark — GPT негізіндегі Telegram чат-боты',
+                badge: 'Жеке жоба | Python, GPT API, Telegram Bot API',
+                summary: 'Контекстік жады және деректер қорымен интеграциясы бар лидтер жинауға және тапсырыс қабылдауға арналған Telegram-бот.',
+                bullets: []
+              },
+              {
+                title: 'Университет жүйесінің симуляциясы',
+                badge: 'Оқу жобасы | Java, ООП',
+                summary: 'Төрт негізгі жобалау үлгісін қолдана отырып Студент, Профессор және Менеджер рөлдерін модельдейтін консольдік жүйе.',
+                bullets: []
+              },
+              {
+                title: 'Бөлмелерді брондау жүйесін рефакторингтеу',
+                badge: 'Оқу жобасы | TypeScript, JavaScript, Git, Тестілеу',
+                summary: 'Брондау қосымшасын деректер, қолжетімділік, сүзгілеу және валидация модульдеріне бөлдім; 54 тестпен, CI баптауымен және README құжаттамасымен жұмыс істедім.',
+                bullets: []
+              }
+            ],
+            additionalTitle: 'ҚОСЫМША ӨНІМ ӘЗІРЛЕУ',
+            additionalHtml: '<strong>DocGen — Фрилансерлерге арналған құжат генераторы:</strong> Төлем шарттарын, міндеттерді және мерзімдерді нақты құрылымдау арқылы фрилансерлер мен тапсырыс берушілер арасындағы келісімшарттарды жеңілдететін жазылым сервисінің тұжырымдамасы.',
+            interestsTitle: 'ҚЫЗЫҒУШЫЛЫҚТАР',
+            interests: ['Қолданбалы ЖИ', 'LLM қосымшалары', 'Цифрлық өнімдер әзірлеу', 'Киберқауіпсіздік', 'Ойын әзірлеу', 'Шахмат', 'Көркем жазу', 'Әдебиет'],
+            plainText: `РАХЫМЖАН ҚУАНЫШ
+«Ақпараттық жүйелер» студенті | AI-Assisted бағдарламалық жасақтама әзірлеу
+Алматы, Қазақстан
+Email: k9308767@gmail.com | Телефон: 8 707 927 3080 | GitHub: kyks77 | Telegram: @Nervhell
+
+КӘСІБИ ПРОФИЛЬ
+ҚБТУ (Алматы) «Ақпараттық жүйелер» мамандығының 3-курс студенті. Веб-қосымшалар, қолданбалы ЖИ және LLM негізіндегі автоматтандыру жүйелерін әзірлеймін.
+
+БІЛІМІ
+Қазақстан-Британ техникалық университеті (ҚБТУ) — Ақпараттық жүйелер бакалавры | 3-курс | Алматы
+
+ТЕХНИКАЛЫҚ ДАҒДЫЛАР
+- AI-Assisted әзірлеу: LLM процестері, промпт-инжиниринг, ЖИ көмегімен жөндеу және прототиптеу
+- Бағдарламалау: Python, JavaScript, TypeScript, Java, SQL
+- Веб-әзірлеу: Django, Tailwind CSS, HTML5/CSS3
+- ЖИ интеграциясы: GPT API, Telegram Bot API, деректер қорымен автоматтандыру
+- Құралдар: ООП, жобалау үлгілері, тестілеу (54 тест), Git, GitHub
+
+ТАҢДАУЛЫ ЖОБАЛАР
+- Megadom (Django, Tailwind CSS): Үйлер каталогы, бригадалар форумы, материалдар калькуляторы, эко-үйлер.
+- Preparator v1 (Python, JavaScript, GitHub): 5 пән бойынша емтиханға дайындық, copy_material.py, manifest.json, тесттер.
+- Neomark (Python, GPT API, Telegram Bot API): Лидтер жинау және тапсырыс қабылдау чат-боты.
+- Университет жүйесінің симуляциясы (Java, ООП): 4 жобалау үлгісі бар консольдік жүйе.
+- Бөлмелерді брондау жүйесін рефакторингтеу (TypeScript, JavaScript, Git): Модульдік құрылым, 54 тест, CI.
+- DocGen (Тұжырымдама): Фрилансерлерге арналған келісімшарт генераторы.`
+          },
+          personalTabs: ['Жалпы және мақсаттар', 'Дағдылар мен қызығушылықтар', 'Байланыс'],
+          personalAboutTitle: 'МЕН ТУРАЛЫ',
+          personalPlansTitle: 'БОЛАШАҚ ЖОСПАРЛАР МЕН МАҚСАТТАР',
+          personalStackTitle: 'ТЕХНОЛОГИЯЛЫҚ СТЕК ЖӘНЕ ҚҰРАЛДАР',
+          personalInterestsTitle: 'ҚЫЗЫҒУШЫЛЫҚТАР МЕН ӘУЕСТІКТЕР',
+          personalUplinkTitle: 'ТІКЕЛЕЙ БАЙЛАНЫС АРНАЛАРЫ',
+          personalEmailLabel: 'Эл. пошта',
+          personalPhoneLabel: 'Телефон / WhatsApp',
+          personalName: 'Рахымжан Қуаныш // Лақап аты: Bloodhound',
+          personalRole: 'ҚБТУ «Ақпараттық жүйелер» мамандығының 3-курс студенті',
+          personalLoc: 'Алматы, Қазақстан (UTC+5)',
+          personalBio: 'Мен Рахымжан Қуанышпын, Алматыдағы Қазақстан-Британ техникалық университетінің (ҚБТУ) 3-курс студентімін. Қазақстанның технологиялық индустриясындағы жетекші мамандардың бірі болуды мақсат етемін.',
+          personalPlans: [
+            'Шетелде немесе ҚБТУ-да магистратураға түсу.',
+            'Жеке және коммерциялық мақсатта жоғары сапалы қосымшалар мен платформалар әзірлеу.',
+            'Vibe coding, LLM құралдары және қолданбалы жасанды интеллектті меңгеру.',
+            'Қазақстандағы ең ірі технологиялық компаниялардың біріне жұмысқа орналасу.'
+          ],
+          personalInterests: ['Шахмат', 'Көркем жазу', 'Әдебиет', 'Киберқауіпсіздік', 'Ойын әзірлеу', 'Қолданбалы ЖИ және LLM'],
+          settingsThemeTitle: '1. ТҮС ТАҚЫРЫБЫ (ҚАРА + АКЦЕНТ)',
+          settingsEffectsTitle: '2. CRT ЖӘНЕ КАМЕРА ЭФФЕКТІЛЕРІ',
+          settingsLinksTitle: '3. ӘЛЕУМЕТТІК ЖЕЛІ СІЛТЕМЕЛЕРІ',
+          settingsScanlinesBtn: 'CRT сызықтары',
+          settingsParallaxBtn: 'Камера қозғалысы',
+          settingsOn: 'ҚОСУЛЫ',
+          settingsOff: 'ӨШІРУЛІ',
+          settingsSaveLinksBtn: 'Сілтемелерді сақтау',
+          settingsRebootBtn: 'Жүктелуді қайталау',
+          cmdWelcome: [
+            'BLOODHOUND // KR INC. [Нұсқа 10.0.1945.939]',
+            '(c) KR корпорациясы. Sevastolink терминал ядросы дайын.',
+            'Қолжетімді командаларды көру үшін "help" теріңіз.'
+          ],
+          cmdHelp: [
+            'Қолжетімді командалар:',
+            '  whoami         - Оператор деректерін көрсету',
+            '  contact        - Пошта, телефон, Telegram және GitHub көрсету',
+            '  projects       - Іске асырылған және оқу жобаларының тізімі',
+            '  skills         - Техникалық стекті көрсету',
+            '  theme <түс>    - Тақырыпты ауыстыру (red, blue, green, yellow, pink, violet, grey, brown)',
+            '  sleep          - CRT экран сақтағышын қосу',
+            '  clear          - Терминалды тазалау',
+            '  exit           - Командалық жолды жабу'
+          ],
+          cmdWhoami: 'Оператор: Рахымжан Қуаныш (Лақап аты: Bloodhound) // 3-курс «Ақпараттық жүйелер» @ ҚБТУ, Алматы',
+          cmdContact: [
+            '  Пошта:    k9308767@gmail.com',
+            '  Телефон:  8 707 927 3080',
+            '  Telegram: @Nervhell (https://t.me/Nervhell)',
+            '  GitHub:   kyks77 (https://github.com/kyks77)'
+          ],
+          cmdSkills: 'Python, Django, Tailwind CSS, JavaScript, TypeScript, Java (ООП/Паттерндер), SQL, GPT API, Telegram Bot API, Git/GitHub',
+          cmdThemeOk: 'Дисплей палитрасы {theme} түсіне ауыстырылды.',
+          cmdThemeErr: 'Белгісіз тақырып "{arg}". Қолжетімді: {list}',
+          cmdUnknown: '\'{cmd}\' командасы танылмады. "help" теріңіз.'
+        }
+      };
+
+      /* ------------------------------------------------------------------------
+         3. APPLICATION STATE & DOM REFERENCES
+         ------------------------------------------------------------------------ */
+      const state = {
+        lang: 'en',
+        theme: 'red',
+        soundEnabled: true,
+        scanlines: true,
+        parallax: true,
+        selectedShortcut: null,
+        selectedProjectIdx: 0,
+        projectHistory: [0],
+        selectedTrashIdx: 0,
+        personalTabIdx: 0,
+        zIndexCounter: 140,
+        activeWindowId: null,
+        openWindows: {},
+        cmdLogs: [],
+        cmdHistory: [],
+        cmdHistIdx: -1,
+        socials: {
+          telegram: 'https://t.me/Nervhell',
+          whatsapp: 'https://wa.me/77079273080',
+          github: 'https://github.com/kyks77',
+          email: 'k9308767@gmail.com',
+          phone: '+7 707 927 3080'
+        }
+      };
+
+      const monitorViewport = document.getElementById('monitorViewport');
+      const crtStage = document.getElementById('crtStage');
+      const osDesktop = document.getElementById('osDesktop');
+      const cameraLayer = document.getElementById('cameraLayer');
+      const desktopIconsGrid = document.getElementById('desktopIconsGrid');
+      const windowsLayer = document.getElementById('windowsLayer');
+      const taskbarWindowsStrip = document.getElementById('taskbarWindowsStrip');
+      const winStartBtn = document.getElementById('winStartBtn');
+      const winStartMenu = document.getElementById('winStartMenu');
+      const startMenuItems = document.getElementById('startMenuItems');
+      const desktopContextMenu = document.getElementById('desktopContextMenu');
+      const trayLangBtn = document.getElementById('trayLangBtn');
+      const langFlyout = document.getElementById('langFlyout');
+      const trayClockBtn = document.getElementById('trayClockBtn');
+      const calendarFlyout = document.getElementById('calendarFlyout');
+      const traySoundBtn = document.getElementById('traySoundBtn');
+      const progressFill = document.getElementById('progressFill');
+      const progressRole = document.getElementById('progressRole');
+      const bootStatusText = document.getElementById('bootStatusText');
+      const loadingAudio = document.getElementById('loadingAudio');
+      const skipBootBtn = document.getElementById('skipBootBtn');
+      const osToast = document.getElementById('osToast');
+      const p5TacticalHud = document.getElementById('p5TacticalHud');
+      const hudThemeBadge = document.getElementById('hudThemeBadge');
+      const winModalBackdrop = document.getElementById('winModalBackdrop');
+      const crtScreensaver = document.getElementById('crtScreensaver');
+      const screensaverBouncer = document.getElementById('screensaverBouncer');
+      const stickyNoteText = document.getElementById('stickyNoteText');
+
+      let bootTimers = [];
+      let toastTimer = null;
+      let idleTimer = null;
+      let screensaverAnimId = null;
+
+      /* ------------------------------------------------------------------------
+         4. WEB AUDIO API SYNTHESIZER (CLICKS, PERSONA SNAP, ERROR CHIMES)
+         ------------------------------------------------------------------------ */
+      let audioCtx = null;
+
+      function playUiSound(type) {
+        if (!state.soundEnabled) return;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (!audioCtx) return;
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          if (type === 'click') {
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(680, now);
+            osc.frequency.exponentialRampToValueAtTime(220, now + 0.045);
+            gain.gain.setValueAtTime(0.04, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+            osc.start(now);
+            osc.stop(now + 0.045);
+          } else if (type === 'slash') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(240, now);
+            osc.frequency.exponentialRampToValueAtTime(980, now + 0.14);
+            gain.gain.setValueAtTime(0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+            osc.start(now);
+            osc.stop(now + 0.15);
+          } else if (type === 'error') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(150, now);
+            osc.frequency.setValueAtTime(110, now + 0.11);
+            gain.gain.setValueAtTime(0.08, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+            osc.start(now);
+            osc.stop(now + 0.25);
+          } else if (type === 'boot') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(330, now);
+            osc.frequency.setValueAtTime(495, now + 0.1);
+            osc.frequency.setValueAtTime(660, now + 0.2);
+            gain.gain.setValueAtTime(0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+            osc.start(now);
+            osc.stop(now + 0.36);
+          }
+        } catch (e) {}
+      }
+
+      /* ------------------------------------------------------------------------
+         5. PIXELIZED COLOR-SHIFTING MALEVOLENT SHRINE CANVAS (128x128 PIXEL ART)
+         ------------------------------------------------------------------------ */
+      const shrineCanvas = document.getElementById('shrinePixelCanvas');
+      const shrineCtx = shrineCanvas.getContext('2d');
+      shrineCtx.imageSmoothingEnabled = false;
+
+      const shrineMaskCanvas = document.createElement('canvas');
+      shrineMaskCanvas.width = 128;
+      shrineMaskCanvas.height = 128;
+      const maskCtx = shrineMaskCanvas.getContext('2d');
+      maskCtx.imageSmoothingEnabled = false;
+
+      function buildShrinePixelBuffer() {
+        const ctx = maskCtx;
+        ctx.clearRect(0, 0, 128, 128);
+
+        const px = (x, y, w, h, lum) => {
+          ctx.fillStyle = `rgb(${lum}, 0, 0)`;
+          ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+        };
+
+        for (let i = 0; i < 36; i++) {
+          const halfW = 10 + i * 1.15;
+          const y = 26 + Math.floor(i * 0.55);
+          px(64 - halfW, y, halfW * 2, 1, i % 3 === 0 ? 235 : 150);
+          for (let rx = -halfW + 3; rx < halfW - 2; rx += 5) {
+            px(64 + rx, y, 2, 1, 65);
+          }
+        }
+
+        for (let h = 0; h < 22; h++) {
+          const curve = Math.floor((h * h) / 24);
+          px(18 + curve * 0.4, 38 - h, 3 - Math.floor(h / 10), 2, 245 - h * 3);
+          px(34 + curve * 0.35, 32 - Math.floor(h * 0.85), 3, 2, 220);
+          px(63, 25 - Math.floor(h * 0.65), 2, 2, 255);
+          px(91 - curve * 0.35, 32 - Math.floor(h * 0.85), 3, 2, 220);
+          px(108 - curve * 0.45, 42 - h, 3 - Math.floor(h / 10), 2, 245 - h * 3);
+        }
+
+        px(20, 46, 88, 3, 250);
+        px(24, 49, 80, 2, 110);
+        for (let x = 22; x < 105; x += 3) {
+          px(x, 51, 2, 2, 210);
+        }
+
+        for (let row = 0; row < 10; row++) {
+          px(64 - row * 1.8, 35 + row, row * 3.6, 1, row % 2 === 0 ? 240 : 130);
+        }
+        px(59, 40, 10, 4, 40);
+
+        px(36, 53, 6, 44, 190);
+        px(38, 53, 2, 44, 245);
+        px(86, 53, 6, 44, 190);
+        px(88, 53, 2, 44, 245);
+
+        for (let ly = 54; ly < 70; ly++) {
+          const lw = 8 - Math.abs(62 - ly) * 0.5;
+          px(24 - lw, ly, lw * 2, 1, ly % 2 === 0 ? 225 : 135);
+          px(104 - lw, ly, lw * 2, 1, ly % 2 === 0 ? 225 : 135);
+        }
+
+        for (let a = 0; a < 32; a++) {
+          const rad = (a / 31) * Math.PI;
+          const ax = 64 - Math.cos(rad) * 20;
+          const ay = 78 - Math.sin(rad) * 22;
+          px(ax - 2, ay - 2, 5, 5, a % 2 === 0 ? 240 : 155);
+        }
+        for (let vy = 62; vy < 98; vy++) {
+          const vw = 14 + Math.sin((vy - 62) * 0.08) * 3;
+          px(64 - vw, vy, vw * 2, 1, 14);
+        }
+
+        const skulls = [
+          { x: 14, y: 106, r: 13 },
+          { x: 36, y: 112, r: 14 },
+          { x: 64, y: 108, r: 15 },
+          { x: 92, y: 111, r: 14 },
+          { x: 114, y: 106, r: 13 },
+          { x: 24, y: 94, r: 10 },
+          { x: 102, y: 95, r: 11 }
+        ];
+
+        skulls.forEach((s, idx) => {
+          for (let dy = -s.r; dy <= s.r * 0.7; dy++) {
+            const span = Math.sqrt(Math.max(0, s.r * s.r - dy * dy));
+            const lum = dy < 0 ? 225 - Math.abs(dy) * 4 : 165;
+            px(s.x - span, s.y + dy, span * 2, 1, lum);
+          }
+          px(s.x - 5, s.y - 1, 3, 4, 15);
+          px(s.x + 2, s.y - 1, 3, 4, 15);
+          const dir = idx % 2 === 0 ? 1 : -1;
+          for (let h = 0; h < 18; h++) {
+            px(s.x + dir * (s.r * 0.5 + h * 0.55), s.y - 4 - h, 2, 2, 245 - h * 4);
+          }
+        });
+      }
+
+      let shrineFrameTick = 0;
+      function renderShrinePixelArt() {
+        shrineFrameTick += 0.06;
+        const t = THEMES[state.theme] || THEMES.red;
+        const [tr, tg, tb] = t.rgb.split(',').map((n) => Number(n.trim()));
+
+        const srcData = maskCtx.getImageData(0, 0, 128, 128);
+        const dstData = shrineCtx.createImageData(128, 128);
+        const s = srcData.data;
+        const d = dstData.data;
+
+        const pulse = 0.92 + Math.sin(shrineFrameTick) * 0.08;
+
+        for (let y = 0; y < 128; y++) {
+          const rowDim = y % 2 === 0 ? 1.0 : 0.78;
+          for (let x = 0; x < 128; x++) {
+            const idx = (y * 128 + x) * 4;
+            const lum = s[idx];
+            if (lum < 8) {
+              d[idx] = 0;
+              d[idx + 1] = 0;
+              d[idx + 2] = 0;
+              d[idx + 3] = 0;
+            } else {
+              const norm = (lum / 255) * pulse * rowDim;
+              d[idx] = Math.min(255, Math.round(tr * norm));
+              d[idx + 1] = Math.min(255, Math.round(tg * norm));
+              d[idx + 2] = Math.min(255, Math.round(tb * norm));
+              d[idx + 3] = 255;
+            }
+          }
+        }
+
+        shrineCtx.putImageData(dstData, 0, 0);
+      }
+
+      /* ------------------------------------------------------------------------
+         6. TOAST, HUD PULSE, SCREEN SHAKE & CLIPBOARD HELPERS
+         ------------------------------------------------------------------------ */
+      function showToast(msg) {
+        osToast.textContent = `[SYS] ${msg}`;
+        osToast.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          osToast.classList.remove('is-visible');
+        }, 2100);
+      }
+
+      function triggerHudPulse() {
+        p5TacticalHud.classList.remove('is-pulsing');
+        void p5TacticalHud.offsetWidth;
+        p5TacticalHud.classList.add('is-pulsing');
+        setTimeout(() => p5TacticalHud.classList.remove('is-pulsing'), 220);
+      }
+
+      function triggerScreenShake() {
+        monitorViewport.classList.remove('is-shaking');
+        void monitorViewport.offsetWidth;
+        monitorViewport.classList.add('is-shaking');
+      }
+
+      function copyText(text) {
+        const area = document.createElement('textarea');
+        area.value = text;
+        document.body.appendChild(area);
+        area.select();
+        try {
+          document.execCommand('copy');
+          playUiSound('click');
+          showToast(I18N[state.lang].copiedToast);
+        } catch (err) {
+          showToast(I18N[state.lang].clipboardBlockedToast);
+        }
+        document.body.removeChild(area);
+      }
+
+      /* ------------------------------------------------------------------------
+         7. THEME ENGINE (BLACK + 8 ACCENT COLORS)
+         ------------------------------------------------------------------------ */
+      function applyTheme(key) {
+        const t = THEMES[key] || THEMES.red;
+        state.theme = key;
+        const root = document.documentElement;
+        root.style.setProperty('--accent', t.accent);
+        root.style.setProperty('--accent-bright', t.bright);
+        root.style.setProperty('--accent-rgb', t.rgb);
+        root.style.setProperty('--accent-dim', `rgba(${t.rgb}, 0.14)`);
+        root.style.setProperty('--accent-border', `rgba(${t.rgb}, 0.55)`);
+        root.style.setProperty('--accent-glow-core', `rgba(${t.rgb}, 0.85)`);
+        root.style.setProperty('--accent-glow-wide', `rgba(${t.rgb}, 0.35)`);
+        root.style.setProperty('--bg-center', `rgba(${t.rgb}, 0.12)`);
+
+        const dict = I18N[state.lang];
+        hudThemeBadge.textContent = `${dict.hudThemePrefix}: ${t.label[state.lang]} // NODE-09`;
+        triggerHudPulse();
+        renderShrinePixelArt();
+
+        if (state.openWindows.settings) {
+          renderWindowContent('settings');
+        }
+      }
+
+      function cycleNextTheme() {
+        const keys = Object.keys(THEMES);
+        const nextKey = keys[(keys.indexOf(state.theme) + 1) % keys.length];
+        applyTheme(nextKey);
+        playUiSound('slash');
+        showToast(`${I18N[state.lang].themeToast}: ${THEMES[nextKey].label[state.lang]}`);
+      }
+
+      /* ------------------------------------------------------------------------
+         8. BOOT LOADING SCREEN -> WINDOWS DESKTOP TRANSITION
+         ------------------------------------------------------------------------ */
+      function clearBootTimers() {
+        bootTimers.forEach((id) => clearTimeout(id));
+        bootTimers = [];
+      }
+
+      function enterWindowsDesktop() {
+        clearBootTimers();
+        try {
+          loadingAudio.pause();
+        } catch (e) {}
+        crtStage.classList.remove('is-opening', 'is-active', 'is-closing');
+        crtStage.style.display = 'none';
+        osDesktop.classList.add('is-online');
+        playUiSound('boot');
+        resetIdleTimer();
+      }
+
+      function runBootSequence() {
+        clearBootTimers();
+        closeAllFlyouts();
+        osDesktop.classList.remove('is-online');
+        crtStage.style.display = 'flex';
+        crtStage.classList.remove('is-opening', 'is-active', 'is-closing');
+        void crtStage.offsetWidth;
+
+        progressFill.style.width = '0%';
+        progressRole.setAttribute('aria-valuenow', '0');
+        bootStatusText.textContent = I18N[state.lang].bootInit;
+
+        loadingAudio.currentTime = 0;
+        const p = loadingAudio.play();
+        if (p !== undefined) {
+          p.catch(() => {});
+        }
+
+        const totalMs =
+          Number.isFinite(loadingAudio.duration) && loadingAudio.duration > 0
+            ? loadingAudio.duration * 1000
+            : 5000;
+
+        const INTRO_MS = 500;
+        const FLIP_MS = 220;
+        const OUTRO_MS = 550;
+        const closeAt = Math.max(INTRO_MS + FLIP_MS + 1500, totalMs - OUTRO_MS);
+        const startAt = INTRO_MS + FLIP_MS;
+        const span = closeAt - startAt;
+
+        const bSteps = I18N[state.lang].bootSteps;
+        const steps = [
+          { pct: 40, ratio: 0.18, msg: bSteps[0] },
+          { pct: 65, ratio: 0.42, msg: bSteps[1] },
+          { pct: 80, ratio: 0.66, msg: bSteps[2] },
+          { pct: 85, ratio: 0.82, msg: bSteps[3] },
+          { pct: 100, ratio: 0.94, msg: bSteps[4] }
+        ];
+
+        bootTimers.push(setTimeout(() => crtStage.classList.add('is-opening'), INTRO_MS));
+        bootTimers.push(
+          setTimeout(() => {
+            crtStage.classList.remove('is-opening');
+            crtStage.classList.add('is-active');
+          }, startAt)
+        );
+
+        steps.forEach((s) => {
+          bootTimers.push(
+            setTimeout(() => {
+              progressFill.style.width = `${s.pct}%`;
+              progressRole.setAttribute('aria-valuenow', String(s.pct));
+              bootStatusText.textContent = s.msg;
+            }, startAt + Math.round(span * s.ratio))
+          );
+        });
+
+        bootTimers.push(
+          setTimeout(() => {
+            crtStage.classList.remove('is-active');
+            crtStage.classList.add('is-closing');
+          }, closeAt)
+        );
+
+        bootTimers.push(setTimeout(() => enterWindowsDesktop(), closeAt + FLIP_MS));
+      }
+
+      /* ------------------------------------------------------------------------
+         9. DESKTOP SHORTCUTS & PERSONA 5 LAUNCH ANIMATION
+         ------------------------------------------------------------------------ */
+      const WIN_ICONS = {
+        projects: `<svg width="32" height="32" viewBox="0 0 24 24" fill="rgba(var(--accent-rgb),0.22)" stroke="currentColor" stroke-width="1.8"><path d="M2 5h7l2 2h11v12H2z"/><path d="M2 9h20"/></svg>`,
+        education: `<svg width="32" height="32" viewBox="0 0 24 24" fill="rgba(var(--accent-rgb),0.18)" stroke="currentColor" stroke-width="1.8"><polygon points="12 3 2 8 12 13 22 8 12 3"/><path d="M6 10.5v5.5c0 1.8 2.7 3 6 3s6-1.2 6-3v-5.5"/><path d="M21 8v6"/></svg>`,
+        resume: `<svg width="32" height="32" viewBox="0 0 24 24" fill="rgba(var(--accent-rgb),0.18)" stroke="currentColor" stroke-width="1.8"><path d="M14 2H5v20h14V7z"/><polyline points="14 2 14 7 19 7"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="16" y2="16"/><line x1="8" y1="19" x2="12" y2="19"/></svg>`,
+        personal: `<svg width="32" height="32" viewBox="0 0 24 24" fill="rgba(var(--accent-rgb),0.18)" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/><circle cx="12" cy="9" r="2.2"/><path d="M8.5 14c.6-1.5 2-2.2 3.5-2.2s2.9.7 3.5 2.2"/></svg>`,
+        cmd: `<svg width="32" height="32" viewBox="0 0 24 24" fill="rgba(var(--accent-rgb),0.18)" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="16"/><polyline points="7 9 10 12 7 15"/><line x1="12" y1="15" x2="17" y2="15"/></svg>`,
+        trash: `<svg width="32" height="32" viewBox="0 0 24 24" fill="rgba(var(--accent-rgb),0.18)" stroke="currentColor" stroke-width="1.8"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V3h6v3"/></svg>`,
+        settings: `<svg width="32" height="32" viewBox="0 0 24 24" fill="rgba(var(--accent-rgb),0.18)" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+        fileExec: `<svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(var(--accent-rgb),0.15)" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18"/><line x1="3" y1="8" x2="21" y2="8"/><polyline points="8 13 11 15 8 17"/><line x1="13" y1="17" x2="17" y2="17"/></svg>`
+      };
+
+      const APP_KEYS = ['projects', 'education', 'resume', 'personal', 'cmd', 'trash', 'settings'];
+
+      function renderDesktopShortcuts() {
+        const dict = I18N[state.lang];
+        desktopIconsGrid.innerHTML = '';
+
+        APP_KEYS.forEach((appId) => {
+          const item = document.createElement('div');
+          item.className = `win-desktop-shortcut ${state.selectedShortcut === appId ? 'is-selected' : ''}`;
+          item.tabIndex = 0;
+          item.dataset.app = appId;
+          item.innerHTML = `
+            <div class="shortcut-icon-wrap">
+              ${WIN_ICONS[appId]}
+              <span class="shortcut-arrow-badge">↗</span>
+            </div>
+            <div class="shortcut-label">${dict.apps[appId].desktop}</div>
+          `;
+
+          item.addEventListener('click', (e) => {
+            e.stopPropagation();
+            closeAllFlyouts();
+            playUiSound('click');
+            if (state.selectedShortcut === appId) {
+              launchAppWithAnimation(appId, item);
+            } else {
+              state.selectedShortcut = appId;
+              renderDesktopShortcuts();
+            }
+          });
+
+          item.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            launchAppWithAnimation(appId, item);
+          });
+
+          item.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              launchAppWithAnimation(appId, item);
+            }
+          });
+
+          desktopIconsGrid.appendChild(item);
+        });
+      }
+
+      function launchAppWithAnimation(appId, el) {
+        playUiSound('slash');
+        triggerHudPulse();
+        if (el && !el.classList.contains('is-launching')) {
+          el.classList.add('is-launching');
+          setTimeout(() => {
+            el.classList.remove('is-launching');
+            openOrFocusWindow(appId);
+          }, 240);
+        } else {
+          openOrFocusWindow(appId);
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+         10. WINDOWS MANAGER (SHRINK, EXPAND, CLOSE, FOCUS, DRAG)
+         ------------------------------------------------------------------------ */
+      function focusWindow(appId) {
+        state.activeWindowId = appId;
+        Object.entries(state.openWindows).forEach(([id, winObj]) => {
+          if (id === appId) {
+            state.zIndexCounter += 1;
+            winObj.el.style.zIndex = state.zIndexCounter;
+            winObj.minimized = false;
+            winObj.el.classList.remove('is-minimized', 'is-inactive');
+          } else {
+            winObj.el.classList.add('is-inactive');
+          }
+        });
+        renderTaskbarWindows();
+      }
+
+      function openOrFocusWindow(appId) {
+        closeAllFlyouts();
+        if (state.openWindows[appId]) {
+          focusWindow(appId);
+          return;
+        }
+
+        const dict = I18N[state.lang];
+        const winEl = document.createElement('section');
+        winEl.className = 'os-window';
+        winEl.dataset.app = appId;
+
+        const count = Object.keys(state.openWindows).length;
+        const leftPos = Math.min(130 + count * 28, Math.max(20, window.innerWidth - 800));
+        const topPos = Math.min(22 + count * 24, Math.max(20, window.innerHeight - 540));
+        winEl.style.left = `${leftPos}px`;
+        winEl.style.top = `${topPos}px`;
+
+        winEl.innerHTML = `
+          <header class="window-titlebar">
+            <div class="window-title-left">
+              <span class="window-title-icon">${WIN_ICONS[appId]}</span>
+              <span class="window-title-text">${dict.apps[appId].winTitle}</span>
+            </div>
+            <div class="window-controls">
+              <button type="button" class="win-caption-btn shrink-btn" title="${dict.winShrinkTitle}">_</button>
+              <button type="button" class="win-caption-btn max-btn" title="${dict.winExpandTitle}">□</button>
+              <button type="button" class="win-caption-btn close-btn" title="${dict.winCloseTitle}">×</button>
+            </div>
+          </header>
+          <div class="window-body"></div>
+          <footer class="window-statusbar">
+            <span class="status-left">${dict.statusReady}</span>
+            <span class="status-right">KR INC.</span>
+          </footer>
+        `;
+
+        winEl.addEventListener('mousedown', () => focusWindow(appId));
+
+        winEl.querySelector('.shrink-btn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          playUiSound('click');
+          state.openWindows[appId].minimized = true;
+          winEl.classList.add('is-minimized');
+          if (state.activeWindowId === appId) state.activeWindowId = null;
+          renderTaskbarWindows();
+        });
+
+        winEl.querySelector('.max-btn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          playUiSound('click');
+          const w = state.openWindows[appId];
+          w.maximized = !w.maximized;
+          winEl.classList.toggle('is-maximized', w.maximized);
+        });
+
+        winEl.querySelector('.close-btn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          playUiSound('click');
+          winEl.remove();
+          delete state.openWindows[appId];
+          if (state.activeWindowId === appId) state.activeWindowId = null;
+          renderTaskbarWindows();
+        });
+
+        setupWindowDrag(winEl, winEl.querySelector('.window-titlebar'), appId);
+
+        windowsLayer.appendChild(winEl);
+        state.openWindows[appId] = {
+          minimized: false,
+          maximized: false,
+          el: winEl
+        };
+
+        renderWindowContent(appId);
+        focusWindow(appId);
+      }
+
+      function setupWindowDrag(winEl, titlebarEl, appId) {
+        let dragging = false;
+        let startX = 0;
+        let startY = 0;
+        let initLeft = 0;
+        let initTop = 0;
+
+        titlebarEl.addEventListener('mousedown', (e) => {
+          if (e.target.closest('.win-caption-btn')) return;
+          if (state.openWindows[appId]?.maximized) return;
+          dragging = true;
+          focusWindow(appId);
+          startX = e.clientX;
+          startY = e.clientY;
+          initLeft = winEl.offsetLeft;
+          initTop = winEl.offsetTop;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!dragging) return;
+          const nextX = Math.max(0, Math.min(window.innerWidth - 140, initLeft + (e.clientX - startX)));
+          const nextY = Math.max(0, Math.min(window.innerHeight - 72, initTop + (e.clientY - startY)));
+          winEl.style.left = `${nextX}px`;
+          winEl.style.top = `${nextY}px`;
+        });
+
+        window.addEventListener('mouseup', () => {
+          dragging = false;
+        });
+      }
+
+      /* ------------------------------------------------------------------------
+         11. RENDER CONTENT FOR EACH APP
+         ------------------------------------------------------------------------ */
+      function renderWindowContent(appId) {
+        const winObj = state.openWindows[appId];
+        if (!winObj) return;
+
+        const dict = I18N[state.lang];
+        winObj.el.querySelector('.window-title-text').textContent = dict.apps[appId].winTitle;
+        winObj.el.querySelector('.shrink-btn').title = dict.winShrinkTitle;
+        winObj.el.querySelector('.max-btn').title = dict.winExpandTitle;
+        winObj.el.querySelector('.close-btn').title = dict.winCloseTitle;
+        const body = winObj.el.querySelector('.window-body');
+        const statusLeft = winObj.el.querySelector('.status-left');
+
+        if (appId === 'projects') {
+          const activeProj = dict.projects[state.selectedProjectIdx] || dict.projects[0];
+          statusLeft.textContent = dict.explorerStatus;
+
+          body.innerHTML = `
+            <div class="explorer-toolbar">
+              <button type="button" class="explorer-nav-btn" id="expBackBtn">← ${dict.explorerBack}</button>
+              <button type="button" class="explorer-nav-btn" id="expUpBtn">↑ ${dict.explorerUp}</button>
+              <input type="text" class="explorer-address-input" readonly value="C:\\Users\\Kuanysh\\Projects\\${activeProj.file}" />
+            </div>
+
+            <div class="explorer-split">
+              <div class="explorer-tree">
+                <div style="color:var(--accent);font-weight:700;margin-bottom:4px;">▾ ${dict.explorerTreeRoot}</div>
+                <div class="tree-item is-active">📁 ${dict.explorerTreeProjects}</div>
+                ${dict.projects
+                  .map(
+                    (p, i) => `
+                  <div class="tree-item ${i === state.selectedProjectIdx ? 'is-active' : ''}" data-tree-idx="${i}" style="padding-left:14px;">
+                    📄 ${p.file}
+                  </div>
+                `
+                  )
+                  .join('')}
+                <div class="tree-item" id="restrictedSectorTrigger" style="padding-left:14px;color:var(--accent);">
+                  🔒 Order_939.sys
+                </div>
+              </div>
+
+              <div class="explorer-pane">
+                <div class="explorer-files-grid">
+                  ${dict.projects
+                    .map(
+                      (p, i) => `
+                    <div class="explorer-file-item ${i === state.selectedProjectIdx ? 'is-selected' : ''}" data-file-idx="${i}">
+                      <div style="color:var(--accent);">${WIN_ICONS.fileExec}</div>
+                      <span>${p.file}</span>
+                    </div>
+                  `
+                    )
+                    .join('')}
+                </div>
+
+                <div class="win-inset-textbox" style="margin-top:auto;">
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;gap:8px;flex-wrap:wrap;">
+                    <div>
+                      <div style="font-family:var(--font-mono);font-size:0.68rem;color:var(--text-muted);">${activeProj.category}</div>
+                      <strong style="color:var(--accent);font-family:var(--font-mono);font-size:0.84rem;">${activeProj.name}</strong>
+                    </div>
+                    <span style="background:var(--accent);color:#000;padding:2px 7px;font-family:var(--font-mono);font-size:0.68rem;font-weight:700;">${activeProj.status}</span>
+                  </div>
+                  <p style="margin-bottom:8px;">${activeProj.desc}</p>
+                  <ul class="win-list">
+                    ${activeProj.features.map((feat) => `<li>${feat}</li>`).join('')}
+                  </ul>
+                  <div style="margin-top:8px;">
+                    ${activeProj.stack.map((s) => `<span class="tag-chip">${s}</span>`).join('')}
+                  </div>
+                  <div style="margin-top:10px;">
+                    <button type="button" class="win-push-btn is-primary" id="copyProjDetailsBtn">${dict.copyDetailsBtn}</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+
+          body.querySelectorAll('[data-file-idx], [data-tree-idx]').forEach((el) => {
+            el.addEventListener('click', () => {
+              playUiSound('click');
+              const idx = Number(el.dataset.fileIdx ?? el.dataset.treeIdx);
+              state.projectHistory.push(idx);
+              state.selectedProjectIdx = idx;
+              renderWindowContent('projects');
+            });
+          });
+
+          body.querySelector('#expBackBtn').addEventListener('click', () => {
+            playUiSound('click');
+            if (state.projectHistory.length > 1) {
+              state.projectHistory.pop();
+              state.selectedProjectIdx = state.projectHistory[state.projectHistory.length - 1];
+              renderWindowContent('projects');
+            }
+          });
+
+          body.querySelector('#expUpBtn').addEventListener('click', () => {
+            playUiSound('click');
+            state.selectedProjectIdx = 0;
+            renderWindowContent('projects');
+          });
+
+          body.querySelector('#restrictedSectorTrigger').addEventListener('click', () => {
+            playUiSound('error');
+            triggerScreenShake();
+            winModalBackdrop.classList.add('is-open');
+          });
+
+          body.querySelector('#copyProjDetailsBtn').addEventListener('click', () => {
+            copyText(`${activeProj.name} [${activeProj.status}]\n${activeProj.desc}\n- ${activeProj.features.join('\n- ')}`);
+          });
+        } else if (appId === 'education') {
+          statusLeft.textContent = dict.statusEdu;
+          body.innerHTML = `
+            <div class="win-media-box">
+              <div class="win-avatar-frame" style="color:var(--accent);">
+                ${WIN_ICONS.education}
+              </div>
+              <div>
+                <div style="font-family:var(--font-mono);font-size:0.86rem;color:var(--accent);font-weight:700;">${dict.eduHeading}</div>
+                <div style="font-size:0.84rem;color:var(--text-main);margin-top:4px;">${dict.eduSub}</div>
+              </div>
+            </div>
+
+            <div class="win-inset-textbox">
+              <div class="win-section-title">${dict.eduUniSection}</div>
+              <p style="margin-bottom:10px;">${dict.eduUniOverview}</p>
+
+              <div class="win-section-title">${dict.eduProgramSection}</div>
+              <p style="margin-bottom:10px;">${dict.eduProgramOverview}</p>
+
+              <p style="margin-bottom:10px;">${dict.eduGoal}</p>
+
+              <div class="win-section-title">${dict.eduCoursesSection}</div>
+              <div>
+                ${dict.eduCourses.map((c) => `<span class="tag-chip">${c}</span>`).join('')}
+              </div>
+            </div>
+
+            <div>
+              <button type="button" class="win-push-btn is-primary" id="copyEduBtn">${dict.eduCopyBtn}</button>
+            </div>
+          `;
+
+          body.querySelector('#copyEduBtn').addEventListener('click', () => {
+            copyText(`${dict.eduHeading}\n${dict.eduSub}\n\n${dict.eduUniOverview}\n\n${dict.eduProgramOverview}`);
+          });
+        } else if (appId === 'resume') {
+          const r = dict.resume;
+          statusLeft.textContent = dict.statusResume;
+          body.innerHTML = `
+            <div class="win-inset-textbox">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;border-bottom:1px solid rgba(var(--accent-rgb),0.45);padding-bottom:8px;margin-bottom:10px;">
+                <div>
+                  <div style="font-family:var(--font-mono);font-size:0.96rem;color:var(--accent);font-weight:700;">${r.fullName}</div>
+                  <div style="font-size:0.82rem;color:var(--text-main);font-weight:600;">${r.subtitle}</div>
+                  <div style="font-size:0.76rem;color:var(--text-muted);">${r.location}</div>
+                </div>
+                <div style="font-family:var(--font-mono);font-size:0.74rem;text-align:right;line-height:1.5;">
+                  <div>${r.emailLabel}: <a href="mailto:k9308767@gmail.com" style="color:var(--accent);">k9308767@gmail.com</a></div>
+                  <div>${r.phoneLabel}: <a href="tel:+77079273080" style="color:var(--accent);">8 707 927 3080</a></div>
+                  <div>GitHub: <a href="https://github.com/kyks77" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">kyks77</a> | Telegram: <a href="https://t.me/Nervhell" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">@Nervhell</a></div>
+                </div>
+              </div>
+
+              <div class="win-section-title">${r.profileTitle}</div>
+              <p style="margin-bottom:10px;">${r.profileText}</p>
+
+              <div class="win-section-title">${r.eduTitle}</div>
+              <div style="margin-bottom:10px;">
+                <strong>${r.eduSchool}</strong> — ${r.eduCity}<br/>
+                <span style="color:var(--text-muted);">${r.eduDegree}</span><br/>
+                <span style="font-size:0.81rem;">${r.eduRelevant}</span>
+              </div>
+
+              <div class="win-section-title">${r.skillsTitle}</div>
+              <ul class="win-list" style="margin-bottom:10px;">
+                ${r.skills.map((s) => `<li><strong>${s.label}:</strong> ${s.desc}</li>`).join('')}
+              </ul>
+
+              <div class="win-section-title">${r.projectsTitle}</div>
+              <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">
+                ${r.projectsList
+                  .map(
+                    (p) => `
+                  <div>
+                    <strong>${p.title}</strong> <span style="color:var(--accent);font-family:var(--font-mono);font-size:0.74rem;">[${p.badge}]</span><br/>
+                    ${p.summary}
+                    ${
+                      p.bullets && p.bullets.length
+                        ? `<ul class="win-list">${p.bullets.map((b) => `<li>${b}</li>`).join('')}</ul>`
+                        : ''
+                    }
+                  </div>
+                `
+                  )
+                  .join('')}
+              </div>
+
+              <div class="win-section-title">${r.additionalTitle}</div>
+              <p style="margin-bottom:10px;">${r.additionalHtml}</p>
+
+              <div class="win-section-title">${r.interestsTitle}</div>
+              <div>
+                ${r.interests.map((i) => `<span class="tag-chip">${i}</span>`).join('')}
+              </div>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="win-push-btn is-primary" id="copyResBtn">${dict.resumeCopyBtn}</button>
+              <button type="button" class="win-push-btn" id="printResBtn">${dict.resumePrintBtn}</button>
+            </div>
+          `;
+
+          body.querySelector('#copyResBtn').addEventListener('click', () => {
+            copyText(r.plainText);
+          });
+
+          body.querySelector('#printResBtn').addEventListener('click', () => {
+            playUiSound('click');
+            window.print();
+          });
+        } else if (appId === 'personal') {
+          statusLeft.textContent = dict.statusPersonal;
+          body.innerHTML = `
+            <div class="win-prop-tabs">
+              ${dict.personalTabs
+                .map(
+                  (t, i) => `
+                <button type="button" class="win-prop-tab ${i === state.personalTabIdx ? 'is-active' : ''}" data-ptab="${i}">${t}</button>
+              `
+                )
+                .join('')}
+            </div>
+
+            ${
+              state.personalTabIdx === 0
+                ? `
+              <div class="win-media-box">
+                <div class="win-avatar-frame" style="color:var(--accent);">
+                  <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <circle cx="12" cy="8" r="4"/>
+                    <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
+                  </svg>
+                </div>
+                <div>
+                  <div style="font-family:var(--font-mono);font-size:0.84rem;color:var(--accent);font-weight:700;">${dict.personalName}</div>
+                  <div style="font-size:0.84rem;margin-top:3px;">${dict.personalRole}</div>
+                  <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">${dict.personalLoc}</div>
+                </div>
+              </div>
+              <div class="win-inset-textbox">
+                <div class="win-section-title">${dict.personalAboutTitle}</div>
+                <p style="margin-bottom:10px;">${dict.personalBio}</p>
+                <div class="win-section-title">${dict.personalPlansTitle}</div>
+                <ul class="win-list">
+                  ${dict.personalPlans.map((plan) => `<li>${plan}</li>`).join('')}
+                </ul>
+              </div>
+            `
+                : state.personalTabIdx === 1
+                ? `
+              <div class="win-inset-textbox">
+                <div class="win-section-title">${dict.personalStackTitle}</div>
+                <div style="margin-bottom:12px;">
+                  <span class="tag-chip">Python</span>
+                  <span class="tag-chip">Django</span>
+                  <span class="tag-chip">Tailwind CSS</span>
+                  <span class="tag-chip">JavaScript</span>
+                  <span class="tag-chip">TypeScript</span>
+                  <span class="tag-chip">Java (OOP / Design Patterns)</span>
+                  <span class="tag-chip">SQL</span>
+                  <span class="tag-chip">GPT API / LLM Workflows</span>
+                  <span class="tag-chip">Telegram Bot API</span>
+                  <span class="tag-chip">Git & GitHub</span>
+                </div>
+                <div class="win-section-title">${dict.personalInterestsTitle}</div>
+                <div>
+                  ${dict.personalInterests.map((item) => `<span class="tag-chip">${item}</span>`).join('')}
+                </div>
+              </div>
+            `
+                : `
+              <div class="win-inset-textbox">
+                <div class="win-section-title">${dict.personalUplinkTitle}</div>
+                <ul class="win-list" style="line-height:1.8;">
+                  <li><strong>${dict.personalEmailLabel}:</strong> <a href="mailto:${state.socials.email}" style="color:var(--accent);">${state.socials.email}</a></li>
+                  <li><strong>${dict.personalPhoneLabel}:</strong> <a href="${state.socials.whatsapp}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">${state.socials.phone}</a></li>
+                  <li><strong>Telegram:</strong> <a href="${state.socials.telegram}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">@Nervhell (${state.socials.telegram})</a></li>
+                  <li><strong>GitHub:</strong> <a href="${state.socials.github}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">kyks77 (${state.socials.github})</a></li>
+                </ul>
+              </div>
+            `
+            }
+          `;
+
+          body.querySelectorAll('.win-prop-tab').forEach((tabBtn) => {
+            tabBtn.addEventListener('click', () => {
+              playUiSound('click');
+              state.personalTabIdx = Number(tabBtn.dataset.ptab);
+              renderWindowContent('personal');
+            });
+          });
+        } else if (appId === 'cmd') {
+          statusLeft.textContent = dict.statusCmd;
+          const logsToRender = state.cmdLogs.length === 0 && state.cmdHistory.length === 0 ? dict.cmdWelcome : state.cmdLogs;
+          body.innerHTML = `
+            <div class="cmd-terminal-box" id="cmdTerminalBox">
+              <div id="cmdOutputLines">
+                ${logsToRender.map((line) => `<div>${escapeHtml(line)}</div>`).join('')}
+              </div>
+              <div class="cmd-input-row">
+                <span class="cmd-prompt-prefix">C:\KR\BLOODHOUND&gt;</span>
+                <input type="text" class="cmd-input" id="cmdInputField" autocomplete="off" spellcheck="false" />
+              </div>
+            </div>
+          `;
+
+          const cmdBox = body.querySelector('#cmdTerminalBox');
+          const cmdInput = body.querySelector('#cmdInputField');
+          cmdBox.scrollTop = cmdBox.scrollHeight;
+          setTimeout(() => cmdInput.focus(), 20);
+
+          cmdBox.addEventListener('click', () => cmdInput.focus());
+
+          cmdInput.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              if (state.cmdHistory.length > 0) {
+                state.cmdHistIdx = Math.max(0, state.cmdHistIdx - 1);
+                cmdInput.value = state.cmdHistory[state.cmdHistIdx] || '';
+              }
+            } else if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              if (state.cmdHistory.length > 0) {
+                state.cmdHistIdx = Math.min(state.cmdHistory.length, state.cmdHistIdx + 1);
+                cmdInput.value = state.cmdHistory[state.cmdHistIdx] || '';
+              }
+            } else if (e.key === 'Enter') {
+              const raw = cmdInput.value.trim();
+              if (state.cmdLogs.length === 0 && state.cmdHistory.length === 0) {
+                state.cmdLogs.push(...dict.cmdWelcome);
+              }
+              state.cmdLogs.push(`C:\KR\BLOODHOUND> ${raw}`);
+              if (raw) {
+                state.cmdHistory.push(raw);
+                state.cmdHistIdx = state.cmdHistory.length;
+                executeTerminalCommand(raw);
+              }
+              if (state.openWindows.cmd) {
+                renderWindowContent('cmd');
+              }
+            }
+          });
+        } else if (appId === 'trash') {
+          const activeFile = dict.trashFiles[state.selectedTrashIdx] || dict.trashFiles[0];
+          statusLeft.textContent = dict.statusTrash.replace('{n}', dict.trashFiles.length);
+
+          body.innerHTML = `
+            <div class="explorer-files-grid">
+              ${dict.trashFiles
+                .map(
+                  (f, i) => `
+                <div class="explorer-file-item ${i === state.selectedTrashIdx ? 'is-selected' : ''}" data-trash-idx="${i}">
+                  <div style="color:var(--accent);">${WIN_ICONS.resume}</div>
+                  <span>${f.name}</span>
+                  <span style="font-size:0.65rem;color:var(--text-muted);">${f.size}</span>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+
+            <div class="win-inset-textbox" style="margin-top:auto;white-space:pre-line;font-family:var(--font-mono);font-size:0.8rem;">
+              <div style="color:var(--accent);font-weight:700;margin-bottom:6px;">${dict.trashPreviewTitle} — ${activeFile.name}</div>
+              ${activeFile.content}
+            </div>
+          `;
+
+          body.querySelectorAll('[data-trash-idx]').forEach((el) => {
+            el.addEventListener('click', () => {
+              playUiSound('click');
+              state.selectedTrashIdx = Number(el.dataset.trashIdx);
+              renderWindowContent('trash');
+            });
+          });
+        } else if (appId === 'settings') {
+          const activeThemeLabel = THEMES[state.theme].label[state.lang];
+          statusLeft.textContent = dict.statusSettings.replace('{theme}', activeThemeLabel);
+          body.innerHTML = `
+            <div class="win-inset-textbox">
+              <div style="font-family:var(--font-mono);font-size:0.76rem;font-weight:700;color:var(--accent);margin-bottom:8px;">
+                ${dict.settingsThemeTitle}
+              </div>
+              <div class="theme-grid">
+                ${Object.entries(THEMES)
+                  .map(
+                    ([k, v]) => `
+                  <button type="button" class="theme-option-btn ${state.theme === k ? 'is-active' : ''}" data-theme="${k}">
+                    <span class="swatch-square" style="background:${v.accent};"></span>
+                    <span>${v.label[state.lang]}</span>
+                  </button>
+                `
+                  )
+                  .join('')}
+              </div>
+            </div>
+
+            <div class="win-inset-textbox">
+              <div style="font-family:var(--font-mono);font-size:0.76rem;font-weight:700;color:var(--accent);margin-bottom:8px;">
+                ${dict.settingsEffectsTitle}
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="win-push-btn ${state.scanlines ? 'is-primary' : ''}" id="btnToggleScan">
+                  ${dict.settingsScanlinesBtn}: ${state.scanlines ? dict.settingsOn : dict.settingsOff}
+                </button>
+                <button type="button" class="win-push-btn ${state.parallax ? 'is-primary' : ''}" id="btnToggleCam">
+                  ${dict.settingsParallaxBtn}: ${state.parallax ? dict.settingsOn : dict.settingsOff}
+                </button>
+                <button type="button" class="win-push-btn" id="btnReplayBoot">
+                  ${dict.settingsRebootBtn}
+                </button>
+              </div>
+            </div>
+
+            <div class="win-inset-textbox">
+              <div style="font-family:var(--font-mono);font-size:0.76rem;font-weight:700;color:var(--accent);margin-bottom:8px;">
+                ${dict.settingsLinksTitle}
+              </div>
+              <div style="display:grid;gap:6px;font-size:0.8rem;">
+                <label style="display:flex;align-items:center;gap:8px;">
+                  <span style="width:78px;color:var(--accent);font-weight:600;">Telegram:</span>
+                  <input type="text" id="inpTg" class="explorer-address-input" value="${state.socials.telegram}" />
+                </label>
+                <label style="display:flex;align-items:center;gap:8px;">
+                  <span style="width:78px;color:var(--accent);font-weight:600;">WhatsApp:</span>
+                  <input type="text" id="inpWa" class="explorer-address-input" value="${state.socials.whatsapp}" />
+                </label>
+                <label style="display:flex;align-items:center;gap:8px;">
+                  <span style="width:78px;color:var(--accent);font-weight:600;">GitHub:</span>
+                  <input type="text" id="inpGh" class="explorer-address-input" value="${state.socials.github}" />
+                </label>
+                <div style="margin-top:4px;">
+                  <button type="button" class="win-push-btn is-primary" id="btnSaveLinks">${dict.settingsSaveLinksBtn}</button>
+                </div>
+              </div>
+            </div>
+          `;
+
+          body.querySelectorAll('.theme-option-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              playUiSound('slash');
+              applyTheme(btn.dataset.theme);
+              showToast(`${I18N[state.lang].themeToast}: ${THEMES[btn.dataset.theme].label[state.lang]}`);
+            });
+          });
+
+          body.querySelector('#btnToggleScan').addEventListener('click', () => {
+            playUiSound('click');
+            state.scanlines = !state.scanlines;
+            document.documentElement.style.setProperty('--scanline-opacity', state.scanlines ? '1' : '0');
+            renderWindowContent('settings');
+          });
+
+          body.querySelector('#btnToggleCam').addEventListener('click', () => {
+            playUiSound('click');
+            state.parallax = !state.parallax;
+            if (!state.parallax) cameraLayer.style.transform = 'translate3d(0,0,0)';
+            renderWindowContent('settings');
+          });
+
+          body.querySelector('#btnReplayBoot').addEventListener('click', () => {
+            runBootSequence();
+          });
+
+          body.querySelector('#btnSaveLinks').addEventListener('click', () => {
+            playUiSound('click');
+            const tg = body.querySelector('#inpTg').value.trim();
+            const wa = body.querySelector('#inpWa').value.trim();
+            const gh = body.querySelector('#inpGh').value.trim();
+            if (tg) {
+              state.socials.telegram = tg;
+              document.getElementById('trayTelegramLink').href = tg;
+            }
+            if (wa) {
+              state.socials.whatsapp = wa;
+              document.getElementById('trayWhatsappLink').href = wa;
+            }
+            if (gh) {
+              state.socials.github = gh;
+              document.getElementById('trayGithubLink').href = gh;
+            }
+            showToast(I18N[state.lang].linksSavedToast);
+          });
+        }
+      }
+
+      function escapeHtml(str) {
+        return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
+      function executeTerminalCommand(raw) {
+        const parts = raw.split(/\s+/);
+        const cmd = parts[0].toLowerCase();
+        const arg = (parts[1] || '').toLowerCase();
+        const dict = I18N[state.lang];
+        playUiSound('click');
+
+        if (cmd === 'help') {
+          state.cmdLogs.push(...dict.cmdHelp);
+        } else if (cmd === 'whoami') {
+          state.cmdLogs.push(dict.cmdWhoami);
+        } else if (cmd === 'contact') {
+          state.cmdLogs.push(...dict.cmdContact);
+        } else if (cmd === 'projects') {
+          dict.projects.forEach((p) => {
+            state.cmdLogs.push(`  [${p.status}] ${p.file} — ${p.name}`);
+          });
+        } else if (cmd === 'skills') {
+          state.cmdLogs.push(dict.cmdSkills);
+        } else if (cmd === 'theme') {
+          if (THEMES[arg]) {
+            applyTheme(arg);
+            state.cmdLogs.push(dict.cmdThemeOk.replace('{theme}', THEMES[arg].label[state.lang]));
+          } else {
+            state.cmdLogs.push(dict.cmdThemeErr.replace('{arg}', arg).replace('{list}', Object.keys(THEMES).join(', ')));
+          }
+        } else if (cmd === 'sleep') {
+          activateScreensaver();
+        } else if (cmd === 'clear') {
+          state.cmdLogs = [];
+        } else if (cmd === 'exit') {
+          const w = state.openWindows.cmd;
+          if (w) {
+            w.el.remove();
+            delete state.openWindows.cmd;
+            if (state.activeWindowId === 'cmd') state.activeWindowId = null;
+            renderTaskbarWindows();
+          }
+        } else {
+          state.cmdLogs.push(dict.cmdUnknown.replace('{cmd}', cmd));
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+         12. TASKBAR WINDOWS, START MENU, SCREENSAVER & DESKTOP MARQUEE
+         ------------------------------------------------------------------------ */
+      function renderTaskbarWindows() {
+        const dict = I18N[state.lang];
+        taskbarWindowsStrip.innerHTML = '';
+
+        Object.entries(state.openWindows).forEach(([appId, winObj]) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isFocused = !winObj.minimized && state.activeWindowId === appId;
+          btn.className = `taskbar-win-btn ${isFocused ? 'is-active' : ''}`;
+          btn.innerHTML = `<span>▪</span><span>${dict.apps[appId].desktop}</span>`;
+
+          btn.addEventListener('click', () => {
+            playUiSound('click');
+            if (winObj.minimized) {
+              focusWindow(appId);
+            } else if (state.activeWindowId === appId) {
+              winObj.minimized = true;
+              winObj.el.classList.add('is-minimized');
+              state.activeWindowId = null;
+              renderTaskbarWindows();
+            } else {
+              focusWindow(appId);
+            }
+          });
+
+          taskbarWindowsStrip.appendChild(btn);
+        });
+      }
+
+      function renderStartMenu() {
+        const dict = I18N[state.lang];
+        startMenuItems.innerHTML = `
+          ${APP_KEYS.map(
+            (k) => `
+            <button type="button" class="start-menu-item" data-start-app="${k}">
+              <span style="color:var(--accent);display:flex;width:18px;height:18px;">${WIN_ICONS[k]}</span>
+              <span>${dict.apps[k].desktop}</span>
+            </button>
+          `
+          ).join('')}
+          <div class="start-menu-sep"></div>
+          <button type="button" class="start-menu-item" id="startSleepBtn">
+            <span style="color:var(--accent);">☾</span>
+            <span>${dict.sleepLabel}</span>
+          </button>
+          <button type="button" class="start-menu-item" id="startRebootBtn">
+            <span style="color:var(--accent);">↻</span>
+            <span>${dict.rebootLabel}</span>
+          </button>
+        `;
+
+        startMenuItems.querySelectorAll('[data-start-app]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            playUiSound('slash');
+            openOrFocusWindow(btn.dataset.startApp);
+          });
+        });
+
+        startMenuItems.querySelector('#startSleepBtn').addEventListener('click', () => {
+          closeAllFlyouts();
+          activateScreensaver();
+        });
+
+        startMenuItems.querySelector('#startRebootBtn').addEventListener('click', () => {
+          runBootSequence();
+        });
+      }
+
+      function closeAllFlyouts() {
+        winStartMenu.classList.remove('is-open');
+        winStartBtn.classList.remove('is-open');
+        langFlyout.classList.remove('is-open');
+        calendarFlyout.classList.remove('is-open');
+        desktopContextMenu.classList.remove('is-open');
+      }
+
+      function activateScreensaver() {
+        if (!osDesktop.classList.contains('is-online')) return;
+        crtScreensaver.classList.add('is-active');
+        let bx = 80;
+        let by = 80;
+        let vx = 2.1;
+        let vy = 1.6;
+
+        function stepBouncer() {
+          if (!crtScreensaver.classList.contains('is-active')) return;
+          const maxX = window.innerWidth - screensaverBouncer.offsetWidth - 10;
+          const maxY = window.innerHeight - screensaverBouncer.offsetHeight - 10;
+          bx += vx;
+          by += vy;
+          if (bx <= 10 || bx >= maxX) vx *= -1;
+          if (by <= 10 || by >= maxY) vy *= -1;
+          screensaverBouncer.style.transform = `translate3d(${bx}px, ${by}px, 0)`;
+          screensaverAnimId = requestAnimationFrame(stepBouncer);
+        }
+        cancelAnimationFrame(screensaverAnimId);
+        screensaverAnimId = requestAnimationFrame(stepBouncer);
+      }
+
+      function wakeScreensaver() {
+        if (crtScreensaver.classList.contains('is-active')) {
+          crtScreensaver.classList.remove('is-active');
+          cancelAnimationFrame(screensaverAnimId);
+          playUiSound('click');
+        }
+        resetIdleTimer();
+      }
+
+      function resetIdleTimer() {
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => {
+          activateScreensaver();
+        }, 55000);
+      }
+
+      (function setupStickyNoteDrag() {
+        const note = document.getElementById('desktopStickyNote');
+        let dragging = false;
+        let sx = 0;
+        let sy = 0;
+        let il = 0;
+        let it = 0;
+
+        note.addEventListener('mousedown', (e) => {
+          e.stopPropagation();
+          dragging = true;
+          sx = e.clientX;
+          sy = e.clientY;
+          il = note.offsetLeft;
+          it = note.offsetTop;
+          note.style.right = 'auto';
+          note.style.left = `${il}px`;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!dragging) return;
+          note.style.left = `${Math.max(10, Math.min(window.innerWidth - 240, il + (e.clientX - sx)))}px`;
+          note.style.top = `${Math.max(10, Math.min(window.innerHeight - 140, it + (e.clientY - sy)))}px`;
+        });
+
+        window.addEventListener('mouseup', () => {
+          dragging = false;
+        });
+      })();
+
+      (function setupMarqueeSelect() {
+        const marquee = document.getElementById('desktopMarquee');
+        let selecting = false;
+        let startX = 0;
+        let startY = 0;
+
+        osDesktop.addEventListener('mousedown', (e) => {
+          if (e.button !== 0) return;
+          if (
+            e.target.closest('.os-window') ||
+            e.target.closest('.win-desktop-shortcut') ||
+            e.target.closest('.os-taskbar') ||
+            e.target.closest('.desktop-sticky-note') ||
+            e.target.closest('.win-start-menu') ||
+            e.target.closest('.desktop-context-menu')
+          ) {
+            return;
+          }
+          selecting = true;
+          startX = e.clientX;
+          startY = e.clientY;
+          marquee.style.left = `${startX}px`;
+          marquee.style.top = `${startY}px`;
+          marquee.style.width = '0px';
+          marquee.style.height = '0px';
+          marquee.style.display = 'block';
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!selecting) return;
+          const x = Math.min(startX, e.clientX);
+          const y = Math.min(startY, e.clientY);
+          const w = Math.abs(e.clientX - startX);
+          const h = Math.abs(e.clientY - startY);
+          marquee.style.left = `${x}px`;
+          marquee.style.top = `${y}px`;
+          marquee.style.width = `${w}px`;
+          marquee.style.height = `${h}px`;
+        });
+
+        window.addEventListener('mouseup', () => {
+          if (selecting) {
+            selecting = false;
+            marquee.style.display = 'none';
+          }
+        });
+      })();
+
+      /* ------------------------------------------------------------------------
+         13. LANGUAGE, CLOCK, CALENDAR & GLOBAL EVENT LISTENERS
+         ------------------------------------------------------------------------ */
+      function setLanguage(langCode) {
+        if (!I18N[langCode]) return;
+        state.lang = langCode;
+        const dict = I18N[langCode];
+        document.documentElement.lang = langCode === 'kz' ? 'kk' : langCode;
+        document.getElementById('trayLangCode').textContent = langCode.toUpperCase();
+        stickyNoteText.innerHTML = dict.stickyNote;
+        crtScreensaver.title = dict.screensaverTitle;
+
+        const t = THEMES[state.theme] || THEMES.red;
+        hudThemeBadge.textContent = `${dict.hudThemePrefix}: ${t.label[langCode]} // NODE-09`;
+
+        document.querySelectorAll('.lang-flyout-opt, .hud-lang-pill').forEach((opt) => {
+          opt.classList.toggle('is-active', opt.dataset.lang === langCode);
+        });
+
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const key = el.dataset.i18n;
+          if (dict[key]) el.textContent = dict[key];
+        });
+
+        if (calendarFlyout.classList.contains('is-open')) {
+          buildCalendarGrid();
+        }
+
+        renderDesktopShortcuts();
+        renderStartMenu();
+        Object.keys(state.openWindows).forEach((id) => renderWindowContent(id));
+        renderTaskbarWindows();
+      }
+
+      function updateClock() {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        const mo = String(now.getMonth() + 1).padStart(2, '0');
+        const yyyy = now.getFullYear();
+
+        document.getElementById('trayTime').textContent = `${hh}:${mm}`;
+        document.getElementById('trayDate').textContent = `${dd}.${mo}.${yyyy}`;
+      }
+
+      function buildCalendarGrid() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = now.getMonth();
+        const today = now.getDate();
+        const dict = I18N[state.lang];
+        document.getElementById('calHeaderTitle').textContent = `${dict.monthsShort[month]} ${year}`;
+
+        const firstDay = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const grid = document.getElementById('calGrid');
+        grid.innerHTML = dict.daysShort
+          .map((d) => `<span style="color:var(--accent);font-weight:700;">${d}</span>`)
+          .join('');
+
+        for (let i = 0; i < firstDay; i++) grid.innerHTML += `<span></span>`;
+        for (let d = 1; d <= daysInMonth; d++) {
+          const isToday = d === today;
+          grid.innerHTML += `<span style="${
+            isToday ? 'background:var(--accent);color:#000;font-weight:700;' : 'color:#ddd;'
+          }">${d}</span>`;
+        }
+      }
+
+      winStartBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        playUiSound('click');
+        const willOpen = !winStartMenu.classList.contains('is-open');
+        closeAllFlyouts();
+        if (willOpen) {
+          winStartMenu.classList.add('is-open');
+          winStartBtn.classList.add('is-open');
+        }
+      });
+
+      traySoundBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.soundEnabled = !state.soundEnabled;
+        document.getElementById('soundOnIcon').style.display = state.soundEnabled ? 'block' : 'none';
+        document.getElementById('soundOffIcon').style.display = state.soundEnabled ? 'none' : 'block';
+        if (state.soundEnabled) playUiSound('click');
+        showToast(state.soundEnabled ? I18N[state.lang].audioOnToast : I18N[state.lang].audioMutedToast);
+      });
+
+      trayLangBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        playUiSound('click');
+        const willOpen = !langFlyout.classList.contains('is-open');
+        closeAllFlyouts();
+        if (willOpen) langFlyout.classList.add('is-open');
+      });
+
+      document.querySelectorAll('.lang-flyout-opt, .hud-lang-pill').forEach((opt) => {
+        opt.addEventListener('click', (e) => {
+          e.stopPropagation();
+          playUiSound('click');
+          setLanguage(opt.dataset.lang);
+          closeAllFlyouts();
+        });
+      });
+
+      trayClockBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        playUiSound('click');
+        const willOpen = !calendarFlyout.classList.contains('is-open');
+        closeAllFlyouts();
+        if (willOpen) {
+          buildCalendarGrid();
+          calendarFlyout.classList.add('is-open');
+        }
+      });
+
+      osDesktop.addEventListener('contextmenu', (e) => {
+        if (e.target.closest('.os-window') || e.target.closest('.os-taskbar')) return;
+        e.preventDefault();
+        closeAllFlyouts();
+        playUiSound('click');
+        const menuW = 230;
+        const menuH = 165;
+        const x = Math.min(e.clientX, window.innerWidth - menuW - 8);
+        const y = Math.min(e.clientY, window.innerHeight - menuH - 46);
+        desktopContextMenu.style.left = `${x}px`;
+        desktopContextMenu.style.top = `${y}px`;
+        desktopContextMenu.classList.add('is-open');
+      });
+
+      desktopContextMenu.querySelectorAll('[data-ctx]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const action = btn.dataset.ctx;
+          closeAllFlyouts();
+          if (action === 'refresh') {
+            playUiSound('slash');
+            triggerHudPulse();
+            renderShrinePixelArt();
+            showToast(I18N[state.lang].desktopRefreshedToast);
+          } else if (action === 'cycleTheme') {
+            cycleNextTheme();
+          } else if (action === 'openCmd') {
+            openOrFocusWindow('cmd');
+          } else if (action === 'openPersonal') {
+            openOrFocusWindow('personal');
+          } else if (action === 'openSettings') {
+            openOrFocusWindow('settings');
+          }
+        });
+      });
+
+      osDesktop.addEventListener('click', () => {
+        closeAllFlyouts();
+        if (state.selectedShortcut !== null) {
+          state.selectedShortcut = null;
+          renderDesktopShortcuts();
+        }
+      });
+
+      document.getElementById('modalCloseBtn').addEventListener('click', () => {
+        playUiSound('click');
+        winModalBackdrop.classList.remove('is-open');
+      });
+      document.getElementById('modalOkBtn').addEventListener('click', () => {
+        playUiSound('click');
+        winModalBackdrop.classList.remove('is-open');
+      });
+
+      crtScreensaver.addEventListener('click', wakeScreensaver);
+      window.addEventListener('keydown', wakeScreensaver);
+
+      window.addEventListener('mousemove', (e) => {
+        resetIdleTimer();
+        if (!state.parallax || !osDesktop.classList.contains('is-online')) return;
+        const dx = (e.clientX / window.innerWidth - 0.5) * -10;
+        const dy = (e.clientY / window.innerHeight - 0.5) * -8;
+        cameraLayer.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+      });
+
+      skipBootBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        enterWindowsDesktop();
+      });
+
+      window.addEventListener('load', () => {
+        buildShrinePixelBuffer();
+        applyTheme('red');
+        setLanguage('en');
+        updateClock();
+        setInterval(updateClock, 1000);
+        setInterval(renderShrinePixelArt, 140);
+        runBootSequence();
+      });
+    })();
+  </script>
+</body>
+</html>
