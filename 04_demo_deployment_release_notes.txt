@@ -1,0 +1,34 @@
+TSIS #01 — DEPLOYMENT AND DEMONSTRATION RECORD
+==============================================
+Student:           Rakhymzhan Kuanysh
+University:        Kazakh-British Technical University (KBTU)
+Program:           B.Sc. in Information Systems (3rd Year)
+Application:       Bloodhound // KR Inc. — Windows Terminal OS
+Release Tag:       v5.3-tsis01-release
+Final Commit ID:   [Insert Final Git Commit SHA, e.g., 8f3c91a]
+Launch Date:       December 06, 2026
+
+PUBLIC HTTPS URL (INFINITYFREE)
+-------------------------------
+Primary URL:       https://[your-subdomain].freedev.app/
+Fallback / Repo:   https://github.com/kyks77/[your-repo-name]
+
+AUTHENTICATION & TEST CREDENTIALS
+---------------------------------
+Authentication:    Not implemented (public static portfolio; no login required).
+Test Credentials:  None required.
+
+VERIFIED FEATURES ON LIVE HTTPS DEPLOYMENT
+------------------------------------------
+1. Trilingual Experience: Complete Kazakh (KZ), Russian (RU), and English (EN) switching via the bottom system tray with UTF-8 Cyrillic/Kazakh support and dynamic html[lang] attribute.
+2. Academic & Personal Dossier: KBTU B.Sc. Information Systems overview, previous high school background, completed subjects, extracurricular activities, and future plans.
+3. Interactive Project Explorer: Detailed breakdown of 6 projects (Megadom, Preparator v1, DocGen, Neomark, University System Simulation, Room Booking System Refactoring) with clipboard copy.
+4. Curriculum Vitae Viewer: Formatted CV with one-click plain-text clipboard copy and print layout support.
+5. Interactive Terminal (cmd.exe): Supports help, whoami, contact, projects, skills, theme <color>, sleep, clear, and exit with safe HTML escaping.
+6. Privacy Compliance: Personal phone numbers, home addresses, and grades are omitted; safe contact channels (Email, GitHub, Telegram) and a Privacy Statement are provided.
+
+KNOWN LIMITATIONS
+-----------------
+1. Stateless Session: Theme selection, language choice, and open window positions are held in memory and reset upon a full page refresh.
+2. Mobile Window Layout: On narrow viewports (<= 768px), multi-window dragging is intentionally disabled in favor of full-width stacked windows (94vw) to ensure legibility and prevent horizontal scrolling.
+3. InfinityFree Security Cookie: First-time requests to free InfinityFree subdomains pass through InfinityFree's standard browser JS verification check before serving index.html over HTTPS.
